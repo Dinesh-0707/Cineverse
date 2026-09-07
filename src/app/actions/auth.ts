@@ -1,9 +1,11 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { createSession, deleteSession } from "@/lib/session";
+import { checkAuthRateLimit } from "@/lib/rate-limit";
 import {
   LoginFormSchema,
   LoginFormState,
@@ -11,10 +13,24 @@ import {
   SignupFormState,
 } from "@/lib/definitions";
 
+async function getClientIp() {
+  const h = await headers();
+  const forwarded = h.get("x-forwarded-for");
+  return forwarded?.split(",")[0]?.trim() || h.get("x-real-ip") || "unknown";
+}
+
+const RATE_LIMIT_MESSAGE = "Too many attempts. Please wait a minute and try again.";
+
 export async function signup(
   _state: SignupFormState,
   formData: FormData
 ): Promise<SignupFormState> {
+  const ip = await getClientIp();
+  const { success } = await checkAuthRateLimit(`signup:${ip}`);
+  if (!success) {
+    return { message: RATE_LIMIT_MESSAGE };
+  }
+
   const validatedFields = SignupFormSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
@@ -52,6 +68,12 @@ export async function login(
   _state: LoginFormState,
   formData: FormData
 ): Promise<LoginFormState> {
+  const ip = await getClientIp();
+  const { success } = await checkAuthRateLimit(`login:${ip}`);
+  if (!success) {
+    return { message: RATE_LIMIT_MESSAGE };
+  }
+
   const validatedFields = LoginFormSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
