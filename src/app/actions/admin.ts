@@ -1,0 +1,577 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/dal";
+import { slugify } from "@/lib/utils";
+import { logAdminAction } from "@/lib/audit";
+import {
+  backdropUrlFor,
+  personPhotoUrlFor,
+  posterUrlFor,
+  sampleVideoFor,
+  trailerVideoFor,
+} from "@/lib/media";
+import { isUploadedFile, saveUpload } from "@/lib/uploads";
+import {
+  CastFormSchema,
+  CastFormState,
+  CollectionFormSchema,
+  CollectionFormState,
+  EpisodeFormSchema,
+  EpisodeFormState,
+  GenreFormSchema,
+  GenreFormState,
+  PromoCodeFormSchema,
+  PromoCodeFormState,
+  ShowtimeFormSchema,
+  ShowtimeFormState,
+  TitleFormSchema,
+  TitleFormState,
+} from "@/lib/definitions";
+
+async function resolveMediaUploads(formData: FormData) {
+  const uploads: {
+    posterUrl?: string;
+    backdropUrl?: string;
+    videoUrl?: string;
+    trailerUrl?: string;
+  } = {};
+
+  const jobs: [keyof typeof uploads, string, "image" | "video"][] = [
+    ["posterUrl", "posterFile", "image"],
+    ["backdropUrl", "backdropFile", "image"],
+    ["videoUrl", "videoFile", "video"],
+    ["trailerUrl", "trailerFile", "video"],
+  ];
+
+  for (const [key, fieldName, kind] of jobs) {
+    const file = formData.get(fieldName);
+    if (!isUploadedFile(file)) continue;
+
+    const result = await saveUpload(file, kind, kind === "image" ? "posters" : "videos");
+    if (result.error) return { error: result.error };
+    uploads[key] = result.url;
+  }
+
+  return { uploads };
+}
+
+async function uniqueSlug(base: string) {
+  const slug = slugify(base);
+  const existing = await prisma.title.findUnique({ where: { slug } });
+  if (!existing) return slug;
+  return `${slug}-${Date.now().toString(36)}`;
+}
+
+function parseGenreIds(formData: FormData) {
+  return formData.getAll("genreIds").map(String);
+}
+
+function parseTitleFields(formData: FormData) {
+  return {
+    name: formData.get("name"),
+    type: formData.get("type"),
+    status: formData.get("status") === "on" ? "PUBLISHED" : "DRAFT",
+    releaseAt: formData.get("releaseAt") || new Date(),
+    description: formData.get("description"),
+    releaseYear: formData.get("releaseYear"),
+    maturityRating: formData.get("maturityRating"),
+    durationMinutes: formData.get("durationMinutes"),
+    featured: formData.get("featured") === "on",
+    theatreRelease: formData.get("theatreRelease") === "on",
+    genreIds: parseGenreIds(formData),
+  };
+}
+
+export async function createTitle(
+  _state: TitleFormState,
+  formData: FormData
+): Promise<TitleFormState> {
+  const session = await requireAdmin();
+
+  const validatedFields = TitleFormSchema.safeParse(parseTitleFields(formData));
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  const { uploads, error } = await resolveMediaUploads(formData);
+  if (error) return { message: error };
+
+  const { genreIds, ...data } = validatedFields.data;
+  const slug = await uniqueSlug(data.name);
+
+  const title = await prisma.title.create({
+    data: {
+      ...data,
+      slug,
+      posterUrl: uploads?.posterUrl ?? posterUrlFor(slug),
+      backdropUrl: uploads?.backdropUrl ?? backdropUrlFor(slug),
+      videoUrl: uploads?.videoUrl ?? sampleVideoFor(slug),
+      trailerUrl: uploads?.trailerUrl ?? trailerVideoFor(slug),
+      genres: { create: genreIds.map((genreId) => ({ genreId })) },
+    },
+  });
+
+  await logAdminAction(session, "title.create", `Created title "${title.name}" (${data.status})`);
+
+  revalidatePath("/browse");
+  revalidatePath("/admin/titles");
+  redirect(`/admin/titles/${title.id}/edit`);
+}
+
+export async function updateTitle(
+  titleId: string,
+  _state: TitleFormState,
+  formData: FormData
+): Promise<TitleFormState> {
+  const session = await requireAdmin();
+
+  const validatedFields = TitleFormSchema.safeParse(parseTitleFields(formData));
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  const { uploads, error } = await resolveMediaUploads(formData);
+  if (error) return { message: error };
+
+  const { genreIds, ...data } = validatedFields.data;
+
+  await prisma.$transaction([
+    prisma.titleGenre.deleteMany({ where: { titleId } }),
+    prisma.title.update({
+      where: { id: titleId },
+      data: {
+        ...data,
+        ...uploads,
+        genres: { create: genreIds.map((genreId) => ({ genreId })) },
+      },
+    }),
+  ]);
+
+  await logAdminAction(session, "title.update", `Updated title "${data.name}" (${data.status})`);
+
+  revalidatePath("/browse");
+  revalidatePath("/admin/titles");
+  revalidatePath(`/admin/titles/${titleId}/edit`);
+  return { message: "Saved." };
+}
+
+export async function deleteTitle(formData: FormData) {
+  const session = await requireAdmin();
+  const titleId = formData.get("titleId");
+  if (typeof titleId !== "string") throw new Error("Invalid title.");
+
+  const title = await prisma.title.delete({ where: { id: titleId } });
+
+  await logAdminAction(session, "title.delete", `Deleted title "${title.name}"`);
+
+  revalidatePath("/browse");
+  revalidatePath("/admin/titles");
+}
+
+export async function addEpisode(
+  titleId: string,
+  _state: EpisodeFormState,
+  formData: FormData
+): Promise<EpisodeFormState> {
+  const session = await requireAdmin();
+
+  const validatedFields = EpisodeFormSchema.safeParse({
+    seasonNumber: formData.get("seasonNumber"),
+    episodeNumber: formData.get("episodeNumber"),
+    name: formData.get("name"),
+    durationMinutes: formData.get("durationMinutes"),
+  });
+
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  const title = await prisma.title.findUnique({ where: { id: titleId } });
+  if (!title) return { message: "Title not found." };
+
+  const seed = `${title.slug}-s${validatedFields.data.seasonNumber}e${validatedFields.data.episodeNumber}`;
+
+  try {
+    await prisma.episode.create({
+      data: {
+        titleId,
+        ...validatedFields.data,
+        videoUrl: sampleVideoFor(seed),
+      },
+    });
+  } catch {
+    return { message: "That season/episode number already exists." };
+  }
+
+  await logAdminAction(
+    session,
+    "episode.create",
+    `Added S${validatedFields.data.seasonNumber}E${validatedFields.data.episodeNumber} to "${title.name}"`
+  );
+
+  revalidatePath(`/admin/titles/${titleId}/edit`);
+  revalidatePath("/browse");
+  return { message: "Episode added." };
+}
+
+export async function deleteEpisode(formData: FormData) {
+  const session = await requireAdmin();
+  const episodeId = formData.get("episodeId");
+  const titleId = formData.get("titleId");
+  if (typeof episodeId !== "string" || typeof titleId !== "string") {
+    throw new Error("Invalid episode.");
+  }
+
+  await prisma.episode.delete({ where: { id: episodeId } });
+
+  await logAdminAction(session, "episode.delete", `Deleted an episode`);
+
+  revalidatePath(`/admin/titles/${titleId}/edit`);
+  revalidatePath("/browse");
+}
+
+export async function createGenre(
+  _state: GenreFormState,
+  formData: FormData
+): Promise<GenreFormState> {
+  const session = await requireAdmin();
+
+  const validatedFields = GenreFormSchema.safeParse({ name: formData.get("name") });
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  try {
+    await prisma.genre.create({ data: validatedFields.data });
+  } catch {
+    return { message: "A genre with that name already exists." };
+  }
+
+  await logAdminAction(session, "genre.create", `Added genre "${validatedFields.data.name}"`);
+
+  revalidatePath("/admin/genres");
+  revalidatePath("/browse");
+  return { message: "Genre added." };
+}
+
+export async function deleteGenre(formData: FormData) {
+  const session = await requireAdmin();
+  const genreId = formData.get("genreId");
+  if (typeof genreId !== "string") throw new Error("Invalid genre.");
+
+  const genre = await prisma.genre.delete({ where: { id: genreId } });
+
+  await logAdminAction(session, "genre.delete", `Deleted genre "${genre.name}"`);
+
+  revalidatePath("/admin/genres");
+  revalidatePath("/browse");
+}
+
+export async function toggleUserRole(formData: FormData) {
+  const session = await requireAdmin();
+  const userId = formData.get("userId");
+  if (typeof userId !== "string") throw new Error("Invalid user.");
+  if (userId === session.userId) {
+    throw new Error("You can't change your own role.");
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new Error("User not found.");
+
+  const newRole = user.role === "ADMIN" ? "USER" : "ADMIN";
+  await prisma.user.update({
+    where: { id: userId },
+    data: { role: newRole },
+  });
+
+  await logAdminAction(session, "user.role", `Changed ${user.email}'s role to ${newRole}`);
+
+  revalidatePath("/admin/users");
+}
+
+export async function setUserSubscriptionStatus(formData: FormData) {
+  const session = await requireAdmin();
+  const userId = formData.get("userId");
+  const status = formData.get("status");
+  if (typeof userId !== "string") throw new Error("Invalid user.");
+  if (status !== "ACTIVE" && status !== "CANCELED") {
+    throw new Error("Invalid status.");
+  }
+
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: { subscriptionStatus: status },
+  });
+
+  await logAdminAction(
+    session,
+    "user.subscription",
+    `Set ${user.email}'s subscription to ${status}`
+  );
+
+  revalidatePath("/admin/users");
+}
+
+export async function createPromoCode(
+  _state: PromoCodeFormState,
+  formData: FormData
+): Promise<PromoCodeFormState> {
+  const session = await requireAdmin();
+
+  const validatedFields = PromoCodeFormSchema.safeParse({
+    code: formData.get("code"),
+    discountPercent: formData.get("discountPercent"),
+    maxRedemptions: formData.get("maxRedemptions"),
+  });
+
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  try {
+    await prisma.promoCode.create({ data: validatedFields.data });
+  } catch {
+    return { message: "A promo code with that name already exists." };
+  }
+
+  await logAdminAction(
+    session,
+    "promo.create",
+    `Created promo code ${validatedFields.data.code} (${validatedFields.data.discountPercent}% off)`
+  );
+
+  revalidatePath("/admin/promos");
+  return { message: "Promo code created." };
+}
+
+export async function togglePromoActive(formData: FormData) {
+  const session = await requireAdmin();
+  const promoId = formData.get("promoId");
+  if (typeof promoId !== "string") throw new Error("Invalid promo code.");
+
+  const promo = await prisma.promoCode.findUnique({ where: { id: promoId } });
+  if (!promo) throw new Error("Promo code not found.");
+
+  await prisma.promoCode.update({
+    where: { id: promoId },
+    data: { active: !promo.active },
+  });
+
+  await logAdminAction(
+    session,
+    "promo.toggle",
+    `${promo.active ? "Deactivated" : "Activated"} promo code ${promo.code}`
+  );
+
+  revalidatePath("/admin/promos");
+}
+
+export async function deletePromoCode(formData: FormData) {
+  const session = await requireAdmin();
+  const promoId = formData.get("promoId");
+  if (typeof promoId !== "string") throw new Error("Invalid promo code.");
+
+  const promo = await prisma.promoCode.delete({ where: { id: promoId } });
+
+  await logAdminAction(session, "promo.delete", `Deleted promo code ${promo.code}`);
+
+  revalidatePath("/admin/promos");
+}
+
+export async function createShowtime(
+  titleId: string,
+  slug: string,
+  _state: ShowtimeFormState,
+  formData: FormData
+): Promise<ShowtimeFormState> {
+  const session = await requireAdmin();
+
+  const validatedFields = ShowtimeFormSchema.safeParse({
+    startsAt: formData.get("startsAt"),
+    screenName: formData.get("screenName"),
+    totalSeats: formData.get("totalSeats"),
+  });
+
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  await prisma.showtime.create({
+    data: { titleId, ...validatedFields.data },
+  });
+
+  await logAdminAction(
+    session,
+    "showtime.create",
+    `Added a showtime for "${slug}" (${validatedFields.data.screenName})`
+  );
+
+  revalidatePath(`/admin/titles/${titleId}/edit`);
+  revalidatePath(`/theatre/${slug}/tickets`);
+  return { message: "Showtime added." };
+}
+
+export async function deleteShowtime(formData: FormData) {
+  const session = await requireAdmin();
+  const showtimeId = formData.get("showtimeId");
+  const titleId = formData.get("titleId");
+  const slug = formData.get("slug");
+  if (
+    typeof showtimeId !== "string" ||
+    typeof titleId !== "string" ||
+    typeof slug !== "string"
+  ) {
+    throw new Error("Invalid showtime.");
+  }
+
+  await prisma.showtime.delete({ where: { id: showtimeId } });
+
+  await logAdminAction(session, "showtime.delete", `Removed a showtime for "${slug}"`);
+
+  revalidatePath(`/admin/titles/${titleId}/edit`);
+  revalidatePath(`/theatre/${slug}/tickets`);
+}
+
+export async function addCastMember(
+  titleId: string,
+  _state: CastFormState,
+  formData: FormData
+): Promise<CastFormState> {
+  const session = await requireAdmin();
+
+  const validatedFields = CastFormSchema.safeParse({
+    personName: formData.get("personName"),
+    role: formData.get("role"),
+    characterName: formData.get("characterName"),
+  });
+
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  const { personName, role, characterName } = validatedFields.data;
+
+  let person = await prisma.person.findFirst({
+    where: { name: { equals: personName, mode: "insensitive" } },
+  });
+  if (!person) {
+    person = await prisma.person.create({
+      data: { name: personName, photoUrl: personPhotoUrlFor(personName) },
+    });
+  }
+
+  const castCount = await prisma.titleCast.count({ where: { titleId } });
+
+  try {
+    await prisma.titleCast.create({
+      data: { titleId, personId: person.id, role, characterName, order: castCount },
+    });
+  } catch {
+    return { message: `${personName} is already credited as ${role} on this title.` };
+  }
+
+  await logAdminAction(
+    session,
+    "cast.create",
+    `Added ${personName} (${role}) to a title`
+  );
+
+  revalidatePath(`/admin/titles/${titleId}/edit`);
+  return { message: "Cast member added." };
+}
+
+export async function deleteCastMember(formData: FormData) {
+  const session = await requireAdmin();
+  const titleId = formData.get("titleId");
+  const personId = formData.get("personId");
+  const role = formData.get("role");
+  if (
+    typeof titleId !== "string" ||
+    typeof personId !== "string" ||
+    typeof role !== "string"
+  ) {
+    throw new Error("Invalid cast member.");
+  }
+
+  await prisma.titleCast.delete({
+    where: { titleId_personId_role: { titleId, personId, role } },
+  });
+
+  await logAdminAction(session, "cast.delete", `Removed a cast credit`);
+
+  revalidatePath(`/admin/titles/${titleId}/edit`);
+}
+
+async function uniqueCollectionSlug(base: string) {
+  const slug = slugify(base);
+  const existing = await prisma.collection.findUnique({ where: { slug } });
+  if (!existing) return slug;
+  return `${slug}-${Date.now().toString(36)}`;
+}
+
+export async function createCollection(
+  _state: CollectionFormState,
+  formData: FormData
+): Promise<CollectionFormState> {
+  const session = await requireAdmin();
+
+  const validatedFields = CollectionFormSchema.safeParse({
+    name: formData.get("name"),
+    description: formData.get("description"),
+  });
+
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  const { name, description } = validatedFields.data;
+  const slug = await uniqueCollectionSlug(name);
+  const count = await prisma.collection.count();
+
+  await prisma.collection.create({
+    data: { name, description, slug, order: count },
+  });
+
+  await logAdminAction(session, "collection.create", `Created collection "${name}"`);
+
+  revalidatePath("/admin/collections");
+  revalidatePath("/browse");
+  return { message: "Collection created." };
+}
+
+export async function deleteCollection(formData: FormData) {
+  const session = await requireAdmin();
+  const collectionId = formData.get("collectionId");
+  if (typeof collectionId !== "string") throw new Error("Invalid collection.");
+
+  const collection = await prisma.collection.delete({ where: { id: collectionId } });
+
+  await logAdminAction(session, "collection.delete", `Deleted collection "${collection.name}"`);
+
+  revalidatePath("/admin/collections");
+  revalidatePath("/browse");
+}
+
+export async function updateCollectionTitles(collectionId: string, formData: FormData) {
+  const session = await requireAdmin();
+  const titleIds = formData.getAll("titleIds").map(String);
+
+  await prisma.$transaction([
+    prisma.collectionTitle.deleteMany({ where: { collectionId } }),
+    prisma.collectionTitle.createMany({
+      data: titleIds.map((titleId, order) => ({ collectionId, titleId, order })),
+    }),
+  ]);
+
+  await logAdminAction(
+    session,
+    "collection.titles",
+    `Set ${titleIds.length} title(s) in a collection`
+  );
+
+  revalidatePath("/admin/collections");
+  revalidatePath("/browse");
+}

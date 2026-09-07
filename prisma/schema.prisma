@@ -1,0 +1,310 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum SubscriptionStatus {
+  NONE
+  ACTIVE
+  CANCELED
+}
+
+enum TitleType {
+  MOVIE
+  SERIES
+}
+
+enum TitleStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum NotificationType {
+  NEW_RELEASE
+  TICKET_CONFIRMED
+  PROMO
+  REFERRAL
+}
+
+model User {
+  id                 String             @id @default(cuid())
+  email              String             @unique
+  passwordHash       String
+  name               String
+  role               Role               @default(USER)
+  subscriptionStatus SubscriptionStatus @default(NONE)
+  subscriptionPlan   String?
+  appliedPromoCode   String?
+  createdAt          DateTime           @default(now())
+  profiles           Profile[]
+  notifications      Notification[]
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, read])
+  @@index([createdAt])
+}
+
+model Profile {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  avatarColor   String
+  isKids        Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  myListItems   MyListItem[]
+  watchHistory  WatchHistory[]
+  reviews       Review[]
+  tickets       Ticket[]
+}
+
+model Genre {
+  id     String       @id @default(cuid())
+  name   String       @unique
+  titles TitleGenre[]
+}
+
+model Title {
+  id              String         @id @default(cuid())
+  slug            String         @unique
+  name            String
+  type            TitleType      @default(MOVIE)
+  status          TitleStatus    @default(PUBLISHED)
+  releaseAt       DateTime       @default(now())
+  description     String
+  releaseYear     Int
+  maturityRating  String
+  posterUrl       String
+  backdropUrl     String
+  videoUrl        String
+  trailerUrl      String
+  durationMinutes Int
+  featured        Boolean        @default(false)
+  theatreRelease  Boolean        @default(false)
+  ratingAvg       Float          @default(0)
+  ratingCount     Int            @default(0)
+  createdAt       DateTime       @default(now())
+  genres          TitleGenre[]
+  episodes        Episode[]
+  myListItems     MyListItem[]
+  watchHistory    WatchHistory[]
+  views           View[]
+  reviews         Review[]
+  showtimes       Showtime[]
+  tickets         Ticket[]
+  cast            TitleCast[]
+  collections     CollectionTitle[]
+}
+
+model Person {
+  id        String      @id @default(cuid())
+  name      String
+  photoUrl  String
+  createdAt DateTime    @default(now())
+  credits   TitleCast[]
+}
+
+model TitleCast {
+  titleId       String
+  title         Title   @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  personId      String
+  person        Person  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  role          String
+  characterName String?
+  order         Int     @default(0)
+
+  @@id([titleId, personId, role])
+  @@index([personId])
+}
+
+model Collection {
+  id          String            @id @default(cuid())
+  name        String
+  slug        String            @unique
+  description String?
+  order       Int               @default(0)
+  createdAt   DateTime          @default(now())
+  titles      CollectionTitle[]
+}
+
+model CollectionTitle {
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  titleId      String
+  title        Title      @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  order        Int        @default(0)
+
+  @@id([collectionId, titleId])
+  @@index([titleId])
+}
+
+model SearchLog {
+  id        String   @id @default(cuid())
+  query     String
+  createdAt DateTime @default(now())
+
+  @@index([query])
+  @@index([createdAt])
+}
+
+model TitleGenre {
+  titleId String
+  title   Title  @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  genreId String
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([titleId, genreId])
+}
+
+model Episode {
+  id              String         @id @default(cuid())
+  titleId         String
+  title           Title          @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  seasonNumber    Int
+  episodeNumber   Int
+  name            String
+  videoUrl        String
+  durationMinutes Int
+  watchHistory    WatchHistory[]
+
+  @@unique([titleId, seasonNumber, episodeNumber])
+}
+
+model MyListItem {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  titleId   String
+  title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([profileId, titleId])
+}
+
+model WatchHistory {
+  id              String   @id @default(cuid())
+  profileId       String
+  profile         Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  titleId         String
+  title           Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  episodeId       String?
+  episode         Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  progressSeconds Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  @@unique([profileId, titleId])
+}
+
+model View {
+  id        String   @id @default(cuid())
+  titleId   String
+  title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  profileId String?
+  createdAt DateTime @default(now())
+
+  @@index([titleId])
+  @@index([createdAt])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  titleId   String
+  title     Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([profileId, titleId])
+}
+
+model PromoCode {
+  id               String    @id @default(cuid())
+  code             String    @unique
+  discountPercent  Int
+  active           Boolean   @default(true)
+  maxRedemptions   Int?
+  redemptionCount  Int       @default(0)
+  expiresAt        DateTime?
+  createdAt        DateTime  @default(now())
+  ownerUserId      String?
+  ownerEmail       String?
+
+  @@index([ownerUserId])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  adminId     String
+  adminEmail  String
+  action      String
+  description String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Showtime {
+  id         String   @id @default(cuid())
+  titleId    String
+  title      Title    @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  startsAt   DateTime
+  screenName String
+  totalSeats Int      @default(60)
+  createdAt  DateTime @default(now())
+  tickets    Ticket[]
+  reactions  ShowtimeReaction[]
+
+  @@index([titleId])
+}
+
+model ShowtimeReaction {
+  id         String   @id @default(cuid())
+  showtimeId String
+  showtime   Showtime @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  profileId  String
+  emoji      String
+  createdAt  DateTime @default(now())
+
+  @@index([showtimeId, createdAt])
+}
+
+model Ticket {
+  id           String    @id @default(cuid())
+  profileId    String
+  profile      Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  titleId      String
+  title        Title     @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  showtimeId   String?
+  showtime     Showtime? @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  seatLabel    String?
+  price        Float
+  validFrom    DateTime
+  validUntil   DateTime
+  purchasedAt  DateTime  @default(now())
+
+  @@unique([showtimeId, seatLabel])
+  @@index([profileId, titleId])
+}

@@ -1,0 +1,173 @@
+import * as z from "zod";
+
+export const SignupFormSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters long.").trim(),
+  email: z.email("Please enter a valid email address.").trim(),
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters long.")
+    .trim(),
+  agreeToTerms: z
+    .string()
+    .optional()
+    .refine((v) => v === "on", {
+      message: "You must agree to the Terms of Service and Privacy Policy.",
+    }),
+});
+
+export type SignupFormState =
+  | {
+      errors?: {
+        name?: string[];
+        email?: string[];
+        password?: string[];
+        agreeToTerms?: string[];
+      };
+      message?: string;
+    }
+  | undefined;
+
+export const LoginFormSchema = z.object({
+  email: z.email("Please enter a valid email address.").trim(),
+  password: z.string().min(1, "Password is required.").trim(),
+});
+
+export type LoginFormState =
+  | {
+      errors?: {
+        email?: string[];
+        password?: string[];
+      };
+      message?: string;
+    }
+  | undefined;
+
+export const ProfileFormSchema = z.object({
+  name: z.string().min(1, "Name is required.").max(30).trim(),
+  avatarColor: z.string().min(1),
+  isKids: z.boolean().default(false),
+});
+
+export const TitleFormSchema = z.object({
+  name: z.string().min(1, "Title name is required.").trim(),
+  type: z.enum(["MOVIE", "SERIES"]),
+  status: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
+  releaseAt: z.coerce.date(),
+  description: z.string().min(1, "Description is required.").trim(),
+  releaseYear: z.coerce.number().int().min(1900).max(2100),
+  maturityRating: z.string().min(1),
+  durationMinutes: z.coerce.number().int().min(1),
+  featured: z.coerce.boolean().default(false),
+  theatreRelease: z.coerce.boolean().default(false),
+  genreIds: z.array(z.string()).min(1, "Select at least one genre."),
+});
+
+export type TitleFormState =
+  | {
+      errors?: Record<string, string[]>;
+      message?: string;
+    }
+  | undefined;
+
+export const GenreFormSchema = z.object({
+  name: z.string().min(1, "Genre name is required.").max(30).trim(),
+});
+
+export type GenreFormState =
+  | {
+      errors?: { name?: string[] };
+      message?: string;
+    }
+  | undefined;
+
+export const ReviewFormSchema = z.object({
+  rating: z.coerce.number().int().min(1, "Pick a rating.").max(5),
+  comment: z.string().max(1000).trim().optional(),
+});
+
+export type ReviewFormState =
+  | {
+      errors?: { rating?: string[]; comment?: string[] };
+      message?: string;
+    }
+  | undefined;
+
+export const PromoCodeFormSchema = z.object({
+  code: z
+    .string()
+    .min(3, "Code must be at least 3 characters.")
+    .max(20)
+    .trim()
+    .transform((v) => v.toUpperCase()),
+  discountPercent: z.coerce.number().int().min(1).max(100),
+  maxRedemptions: z.coerce.number().int().min(1).optional().or(z.literal("").transform(() => undefined)),
+});
+
+export type PromoCodeFormState =
+  | {
+      errors?: Record<string, string[]>;
+      message?: string;
+    }
+  | undefined;
+
+export const ShowtimeFormSchema = z.object({
+  startsAt: z.coerce.date(),
+  screenName: z.string().min(1, "Screen name is required.").trim(),
+  totalSeats: z.coerce.number().int().min(1).max(300),
+});
+
+export type ShowtimeFormState =
+  | {
+      errors?: Record<string, string[]>;
+      message?: string;
+    }
+  | undefined;
+
+export const CastFormSchema = z.object({
+  personName: z.string().min(1, "Name is required.").trim(),
+  role: z.enum(["Actor", "Director", "Writer", "Producer"]),
+  characterName: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+});
+
+export type CastFormState =
+  | {
+      errors?: Record<string, string[]>;
+      message?: string;
+    }
+  | undefined;
+
+export const CollectionFormSchema = z.object({
+  name: z.string().min(1, "Collection name is required.").max(60).trim(),
+  description: z
+    .string()
+    .trim()
+    .max(300)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+});
+
+export type CollectionFormState =
+  | {
+      errors?: Record<string, string[]>;
+      message?: string;
+    }
+  | undefined;
+
+export const EpisodeFormSchema = z.object({
+  seasonNumber: z.coerce.number().int().min(1),
+  episodeNumber: z.coerce.number().int().min(1),
+  name: z.string().min(1, "Episode name is required.").trim(),
+  durationMinutes: z.coerce.number().int().min(1),
+});
+
+export type EpisodeFormState =
+  | {
+      errors?: Record<string, string[]>;
+      message?: string;
+    }
+  | undefined;
