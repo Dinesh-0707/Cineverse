@@ -64,7 +64,11 @@ export async function setProfileId(profileId: string) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 30,
+    // Deliberately no maxAge/expires — this should live only for the current
+    // browser session. The login itself is remembered for 30 days, but which
+    // profile was active should not be: closing the browser and coming back
+    // should land on "Who's watching?" again, not skip straight to a
+    // previously chosen profile's home page.
   });
 }
 
