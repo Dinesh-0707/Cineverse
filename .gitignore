@@ -50,3 +50,9 @@ next-env.d.ts
 
 # Claude Code local (personal) settings — not shared with the team
 .claude/settings.local.json
+
+# Playwright
+/e2e/.auth/
+/test-results/
+/playwright-report/
+/blob-report/
