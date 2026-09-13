@@ -42,6 +42,35 @@ export type LoginFormState =
     }
   | undefined;
 
+export const ForgotPasswordFormSchema = z.object({
+  email: z.email("Please enter a valid email address.").trim(),
+});
+
+export type ForgotPasswordFormState =
+  | {
+      errors?: { email?: string[] };
+      message?: string;
+      sent?: boolean;
+    }
+  | undefined;
+
+export const ResetPasswordFormSchema = z.object({
+  email: z.email().trim(),
+  otp: z.string().length(6, "Enter the 6-digit code.").trim(),
+  newPassword: z
+    .string()
+    .min(6, "Password must be at least 6 characters long.")
+    .trim(),
+});
+
+export type ResetPasswordFormState =
+  | {
+      errors?: { otp?: string[]; newPassword?: string[] };
+      message?: string;
+      success?: boolean;
+    }
+  | undefined;
+
 export const ProfileFormSchema = z.object({
   name: z.string().min(1, "Please enter a name to continue.").max(30).trim(),
   avatarColor: z.string().min(1),

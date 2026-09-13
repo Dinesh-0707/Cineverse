@@ -40,6 +40,12 @@ export default function LoginPage() {
               {state?.errors?.password && (
                 <p className="mt-1 text-xs text-accent">{state.errors.password[0]}</p>
               )}
+              <Link
+                href="/forgot-password"
+                className="mt-2 inline-block text-xs text-muted hover:text-foreground hover:underline"
+              >
+                Forgot password?
+              </Link>
             </div>
             {state?.message && (
               <p className="rounded-md bg-accent/10 px-3 py-2 text-sm text-accent">

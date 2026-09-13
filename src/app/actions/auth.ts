@@ -1,17 +1,25 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { randomInt } from "crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { createSession, deleteSession } from "@/lib/session";
 import { checkAuthRateLimit } from "@/lib/rate-limit";
+import { sendPasswordResetEmail } from "@/lib/email";
 import {
+  ForgotPasswordFormSchema,
+  ForgotPasswordFormState,
   LoginFormSchema,
   LoginFormState,
+  ResetPasswordFormSchema,
+  ResetPasswordFormState,
   SignupFormSchema,
   SignupFormState,
 } from "@/lib/definitions";
+
+const OTP_VALID_MINUTES = 10;
 
 async function getClientIp() {
   const h = await headers();
@@ -111,4 +119,101 @@ export async function login(
 export async function logout() {
   await deleteSession();
   redirect("/");
+}
+
+const GENERIC_RESET_MESSAGE =
+  "If an account exists for that email, we've sent a 6-digit code to it.";
+
+export async function requestPasswordReset(
+  _state: ForgotPasswordFormState,
+  formData: FormData
+): Promise<ForgotPasswordFormState> {
+  const ip = await getClientIp();
+  const { success } = await checkAuthRateLimit(`reset-request:${ip}`);
+  if (!success) {
+    return { message: RATE_LIMIT_MESSAGE };
+  }
+
+  const validatedFields = ForgotPasswordFormSchema.safeParse({
+    email: formData.get("email"),
+  });
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  const { email } = validatedFields.data;
+  const user = await prisma.user.findUnique({ where: { email } });
+
+  // Always return the same message whether or not the account exists —
+  // otherwise this endpoint becomes a way to check which emails have
+  // accounts on Cineverse.
+  if (!user) {
+    return { message: GENERIC_RESET_MESSAGE, sent: true };
+  }
+
+  const otp = randomInt(100000, 1000000).toString();
+  const otpHash = await bcrypt.hash(otp, 10);
+  const expiresAt = new Date(Date.now() + OTP_VALID_MINUTES * 60 * 1000);
+
+  await prisma.$transaction([
+    prisma.passwordResetToken.updateMany({
+      where: { userId: user.id, used: false },
+      data: { used: true },
+    }),
+    prisma.passwordResetToken.create({
+      data: { userId: user.id, otpHash, expiresAt },
+    }),
+  ]);
+
+  await sendPasswordResetEmail(user.email, otp);
+
+  return { message: GENERIC_RESET_MESSAGE, sent: true };
+}
+
+export async function resetPassword(
+  _state: ResetPasswordFormState,
+  formData: FormData
+): Promise<ResetPasswordFormState> {
+  const ip = await getClientIp();
+  const { success } = await checkAuthRateLimit(`reset-verify:${ip}`);
+  if (!success) {
+    return { message: RATE_LIMIT_MESSAGE };
+  }
+
+  const validatedFields = ResetPasswordFormSchema.safeParse({
+    email: formData.get("email"),
+    otp: formData.get("otp"),
+    newPassword: formData.get("newPassword"),
+  });
+  if (!validatedFields.success) {
+    return { errors: validatedFields.error.flatten().fieldErrors };
+  }
+
+  const { email, otp, newPassword } = validatedFields.data;
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    return { message: "Invalid or expired code." };
+  }
+
+  const token = await prisma.passwordResetToken.findFirst({
+    where: { userId: user.id, used: false, expiresAt: { gte: new Date() } },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!token) {
+    return { message: "Invalid or expired code." };
+  }
+
+  const otpMatches = await bcrypt.compare(otp, token.otpHash);
+  if (!otpMatches) {
+    return { message: "Invalid or expired code." };
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    prisma.passwordResetToken.update({ where: { id: token.id }, data: { used: true } }),
+  ]);
+
+  return { success: true };
 }
