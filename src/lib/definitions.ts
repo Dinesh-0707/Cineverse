@@ -43,7 +43,7 @@ export type LoginFormState =
   | undefined;
 
 export const ProfileFormSchema = z.object({
-  name: z.string().min(1, "Name is required.").max(30).trim(),
+  name: z.string().min(1, "Please enter a name to continue.").max(30).trim(),
   avatarColor: z.string().min(1),
   isKids: z.boolean().default(false),
 });

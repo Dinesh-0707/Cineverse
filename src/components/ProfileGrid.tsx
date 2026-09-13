@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { createProfile, deleteProfile, selectProfile } from "@/app/actions/profile";
 import { AVATAR_COLORS } from "@/lib/media";
 
@@ -99,18 +99,25 @@ function AddProfileForm({ onDone }: { onDone: () => void }) {
   const [state, action, pending] = useActionState(createProfile, undefined);
   const [color, setColor] = useState(AVATAR_COLORS[0]);
 
-  if (state && "success" in state && state.success) {
-    onDone();
-  }
+  useEffect(() => {
+    if (state && "success" in state && state.success) {
+      onDone();
+    }
+  }, [state, onDone]);
 
   return (
     <div className="mt-10 w-full max-w-sm rounded-lg border border-border bg-surface p-6">
       <form action={action} className="flex flex-col gap-4">
-        <input
-          name="name"
-          placeholder="Profile name"
-          className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
-        />
+        <div>
+          <input
+            name="name"
+            placeholder="Profile name"
+            className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+          />
+          {state && "errors" in state && state.errors?.name && (
+            <p className="mt-1 text-xs text-accent">{state.errors.name[0]}</p>
+          )}
+        </div>
         <input type="hidden" name="avatarColor" value={color} />
         <div className="flex flex-wrap gap-2">
           {AVATAR_COLORS.map((c) => (
