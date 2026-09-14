@@ -1,0 +1,35 @@
+/* Design tokens for the admin backoffice, deliberately isolated from the
+   consumer app's theme (globals.css) — scoped to .admin-shell rather than
+   applied at :root, so nothing here can leak onto /browse, /watch, etc. */
+.admin-shell {
+  --admin-bg: #f7f7f8;
+  --admin-surface: #ffffff;
+  --admin-text: #0a0a0b;
+  --admin-text-secondary: #6b6b70;
+  --admin-border: #e4e4e7;
+  --admin-accent: #2563eb;
+  --admin-accent-text: #ffffff;
+  --admin-accent-hover: #1d4ed8;
+  --admin-sidebar-bg: #161618;
+  --admin-sidebar-text: #e4e4e7;
+  --admin-sidebar-text-muted: #8a8a90;
+  --admin-sidebar-border: #2a2a2d;
+  --admin-radius: 3px;
+  --admin-focus-ring: #2563eb;
+
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: var(--font-admin-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.admin-shell :focus-visible {
+  outline: 2px solid var(--admin-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

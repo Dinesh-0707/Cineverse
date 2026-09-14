@@ -1,36 +1,76 @@
 import Link from "next/link";
 import { adminPath } from "@/lib/admin-path";
+import AdminNavLink from "@/components/admin/AdminNavLink";
 
-export default async function AdminSidebar() {
-  const links = await Promise.all(
-    [
-      ["/", "Dashboard"],
-      ["/analytics", "Analytics"],
+const GROUPS: { label: string; items: [string, string][] }[] = [
+  {
+    label: "Content",
+    items: [
       ["/titles", "Titles"],
       ["/genres", "Genres"],
       ["/collections", "Collections"],
-      ["/users", "Users"],
-      ["/promos", "Promo Codes"],
+    ],
+  },
+  {
+    label: "Access",
+    items: [["/users", "Users"]],
+  },
+  {
+    label: "Commerce",
+    items: [["/promos", "Promo Codes"]],
+  },
+  {
+    label: "Insights",
+    items: [
+      ["/analytics", "Analytics"],
       ["/audit", "Audit Log"],
-    ].map(async ([path, label]) => [await adminPath(path === "/" ? "" : path), label] as const)
+    ],
+  },
+];
+
+export default async function AdminSidebar() {
+  const dashboardHref = await adminPath("");
+  const groups = await Promise.all(
+    GROUPS.map(async (group) => ({
+      label: group.label,
+      items: await Promise.all(
+        group.items.map(async ([path, label]) => [await adminPath(path), label] as const)
+      ),
+    }))
   );
 
   return (
-    <aside className="w-full shrink-0 border-b border-border p-6 sm:w-56 sm:border-b-0 sm:border-r sm:p-8">
-      <Link href="/browse" className="text-xl font-bold cv-gradient-text">
+    <aside className="w-full shrink-0 bg-[var(--admin-sidebar-bg)] p-6 sm:h-screen sm:w-60 sm:overflow-y-auto sm:p-5">
+      <Link href="/browse" className="text-lg font-semibold tracking-tight text-white">
         CINEVERSE
       </Link>
-      <p className="mt-1 text-xs text-muted">Admin</p>
-      <nav className="mt-8 flex gap-4 text-sm sm:flex-col sm:gap-3">
-        {links.map(([href, label]) => (
-          <Link key={href} href={href} className="text-muted hover:text-foreground">
-            {label}
-          </Link>
+      <p className="mt-0.5 text-xs text-[var(--admin-sidebar-text-muted)]">Admin</p>
+
+      <nav className="mt-8 flex flex-col gap-6 text-sm">
+        <AdminNavLink href={dashboardHref} label="Dashboard" exact />
+
+        {groups.map((group) => (
+          <div key={group.label}>
+            <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-[var(--admin-sidebar-text-muted)]">
+              {group.label}
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {group.items.map(([href, label]) => (
+                <AdminNavLink key={href} href={href} label={label} />
+              ))}
+            </div>
+          </div>
         ))}
-        <Link href="/browse" className="text-muted hover:text-foreground">
+      </nav>
+
+      <div className="mt-8 border-t border-[var(--admin-sidebar-border)] pt-4">
+        <Link
+          href="/browse"
+          className="block px-3 text-sm text-[var(--admin-sidebar-text-muted)] hover:text-white"
+        >
           ← Back to app
         </Link>
-      </nav>
+      </div>
     </aside>
   );
 }
