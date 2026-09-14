@@ -5,6 +5,13 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import ws from "ws";
 import { PrismaClient } from "../src/generated/prisma/client";
 
+// Never logs the credential itself — just enough to tell "secret didn't
+// arrive" apart from "secret arrived but the connection still failed".
+const rawUrl = process.env.DATABASE_URL ?? "";
+console.log(
+  `DATABASE_URL: ${rawUrl ? `present, length=${rawUrl.length}, starts with "${rawUrl.slice(0, 13)}"` : "EMPTY / NOT SET"}`
+);
+
 // Mirrors src/lib/prisma.ts's adapter choice, so this checks the exact code
 // path the app actually uses in whatever environment it's run.
 const adapter = process.env.VERCEL
