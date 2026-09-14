@@ -2,9 +2,18 @@ import "server-only";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import type { Role, SubscriptionStatus } from "@/generated/prisma/client";
+import { getMainHostname, isAdminSubdomainConfigured } from "@/lib/admin-routing";
 
 const secretKey = process.env.SESSION_SECRET!;
 const encodedKey = new TextEncoder().encode(secretKey);
+
+// A cookie set on the main domain is host-only by default — the browser
+// will not send it to admin.<domain> (a different origin), so the admin
+// subdomain would look permanently logged out. Scoping it to the shared
+// parent domain (".example.com") makes it visible to both. Only set when
+// the subdomain feature is actually configured, so a plain single-domain
+// deployment keeps today's exact (host-only) cookie behavior.
+const COOKIE_DOMAIN = isAdminSubdomainConfigured() ? `.${getMainHostname()}` : undefined;
 
 export type SessionPayload = {
   userId: string;
@@ -42,6 +51,7 @@ export async function createSession(payload: SessionPayload) {
     expires: expiresAt,
     sameSite: "lax",
     path: "/",
+    domain: COOKIE_DOMAIN,
   });
 }
 
@@ -54,8 +64,11 @@ export async function getSession() {
 
 export async function deleteSession() {
   const cookieStore = await cookies();
-  cookieStore.delete("session");
-  cookieStore.delete("profileId");
+  // A cookie's domain (and path) must match exactly how it was set, or the
+  // browser won't recognize it as the same cookie to delete — plain
+  // cookieStore.delete("session") only clears a host-only cookie.
+  cookieStore.delete({ name: "session", path: "/", domain: COOKIE_DOMAIN });
+  cookieStore.delete({ name: "profileId", path: "/", domain: COOKIE_DOMAIN });
 }
 
 export async function setProfileId(profileId: string) {
@@ -65,6 +78,7 @@ export async function setProfileId(profileId: string) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
+    domain: COOKIE_DOMAIN,
     // Deliberately no maxAge/expires — this should live only for the current
     // browser session. The login itself is remembered for 30 days, but which
     // profile was active should not be: closing the browser and coming back
@@ -80,5 +94,5 @@ export async function getProfileId() {
 
 export async function clearProfileId() {
   const cookieStore = await cookies();
-  cookieStore.delete("profileId");
+  cookieStore.delete({ name: "profileId", path: "/", domain: COOKIE_DOMAIN });
 }

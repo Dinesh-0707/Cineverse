@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { adminPath } from "@/lib/admin-path";
 
 export default async function AdminTitlesPage() {
-  const titles = await prisma.title.findMany({
-    orderBy: { createdAt: "desc" },
-  });
+  const [titles, newTitleHref, titlesBase] = await Promise.all([
+    prisma.title.findMany({ orderBy: { createdAt: "desc" } }),
+    adminPath("/titles/new"),
+    adminPath("/titles"),
+  ]);
   // eslint-disable-next-line react-hooks/purity -- Server Component: renders once per request, not a reactive client render
   const now = Date.now();
 
@@ -13,7 +16,7 @@ export default async function AdminTitlesPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold">Titles</h1>
         <Link
-          href="/admin/titles/new"
+          href={newTitleHref}
           className="cv-gradient-bg rounded-md px-4 py-2 text-sm font-semibold text-black"
         >
           + New Title
@@ -61,7 +64,7 @@ export default async function AdminTitlesPage() {
                 </td>
                 <td className="px-4 py-3 text-right">
                   <Link
-                    href={`/admin/titles/${title.id}/edit`}
+                    href={`${titlesBase}/${title.id}/edit`}
                     className="text-muted hover:text-foreground"
                   >
                     Edit

@@ -1,13 +1,17 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { deleteCollection } from "@/app/actions/admin";
+import { adminPath } from "@/lib/admin-path";
 import CollectionForm from "@/components/admin/CollectionForm";
 
 export default async function AdminCollectionsPage() {
-  const collections = await prisma.collection.findMany({
-    orderBy: { order: "asc" },
-    include: { _count: { select: { titles: true } } },
-  });
+  const [collections, collectionsBase] = await Promise.all([
+    prisma.collection.findMany({
+      orderBy: { order: "asc" },
+      include: { _count: { select: { titles: true } } },
+    }),
+    adminPath("/collections"),
+  ]);
 
   return (
     <div>
@@ -35,7 +39,7 @@ export default async function AdminCollectionsPage() {
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end gap-4">
                     <Link
-                      href={`/admin/collections/${c.id}/edit`}
+                      href={`${collectionsBase}/${c.id}/edit`}
                       className="text-muted hover:text-foreground"
                     >
                       Manage Titles

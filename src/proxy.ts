@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getSession, getProfileId } from "@/lib/session";
+import {
+  ADMIN_SUBDOMAIN_HEADER,
+  getAdminHostname,
+  getMainHostname,
+  isAdminSubdomainBypassEnabled,
+  resolveAdminRouting,
+} from "@/lib/admin-routing";
 
 const AUTH_ONLY_ROUTES = ["/plans"];
 const SUBSCRIPTION_ROUTES = ["/profiles", "/account"];
@@ -9,26 +16,59 @@ const AUTH_PAGES = ["/login", "/signup"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // Deliberately the Host header, not request.nextUrl.hostname — the
+  // latter reflects the server's own address (e.g. "localhost"), not the
+  // virtual host the client actually requested, so it can never match a
+  // configured subdomain.
+  const hostname = (request.headers.get("host") ?? "").split(":")[0];
+  const adminHostname = getAdminHostname();
+  const mainHostname = getMainHostname();
+
+  const routing = resolveAdminRouting({
+    hostname,
+    pathname,
+    adminHostname,
+    mainHostname,
+    bypassEnabled: isAdminSubdomainBypassEnabled(),
+  });
+
+  if (routing.kind === "blocked") {
+    // The subdomain is configured and this isn't a dev/preview bypass —
+    // don't serve admin UI on the main domain at all.
+    return new NextResponse(null, { status: 404 });
+  }
+
+  const onAdminHost = hostname === adminHostname && !!adminHostname;
+  const effectivePathname = routing.pathname;
+
+  // A redirect fired while serving the admin subdomain must never target a
+  // relative "/login"-style path — pages like /login and /browse only exist
+  // on the main app, not under the subdomain's rewritten /admin/* tree.
+  const redirectUrl = (path: string) =>
+    onAdminHost
+      ? new URL(path, `${request.nextUrl.protocol}//${mainHostname}`)
+      : new URL(path, request.url);
+
   const session = await getSession();
 
-  const isAdminRoute = pathname.startsWith("/admin");
+  const isAdminRoute = effectivePathname.startsWith("/admin");
   const isProfileRequired = PROFILE_REQUIRED_PREFIXES.some((p) =>
-    pathname.startsWith(p)
+    effectivePathname.startsWith(p)
   );
   const isSubscriptionRoute =
-    SUBSCRIPTION_ROUTES.includes(pathname) || isProfileRequired;
-  const isAuthOnlyRoute = AUTH_ONLY_ROUTES.includes(pathname);
-  const isAuthPage = AUTH_PAGES.includes(pathname);
+    SUBSCRIPTION_ROUTES.includes(effectivePathname) || isProfileRequired;
+  const isAuthOnlyRoute = AUTH_ONLY_ROUTES.includes(effectivePathname);
+  const isAuthPage = AUTH_PAGES.includes(effectivePathname);
 
   const needsAuth =
     isAdminRoute || isSubscriptionRoute || isAuthOnlyRoute;
 
   if (needsAuth && !session?.userId) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(redirectUrl("/login"));
   }
 
   if (isAdminRoute && session?.role !== "ADMIN") {
-    return NextResponse.redirect(new URL("/browse", request.url));
+    return NextResponse.redirect(redirectUrl("/browse"));
   }
 
   if (
@@ -36,18 +76,26 @@ export async function proxy(request: NextRequest) {
     !isAdminRoute &&
     session?.subscriptionStatus !== "ACTIVE"
   ) {
-    return NextResponse.redirect(new URL("/plans", request.url));
+    return NextResponse.redirect(redirectUrl("/plans"));
   }
 
   if (isProfileRequired) {
     const profileId = await getProfileId();
     if (!profileId) {
-      return NextResponse.redirect(new URL("/profiles", request.url));
+      return NextResponse.redirect(redirectUrl("/profiles"));
     }
   }
 
   if (isAuthPage && session?.userId) {
-    return NextResponse.redirect(new URL("/browse", request.url));
+    return NextResponse.redirect(redirectUrl("/browse"));
+  }
+
+  if (routing.kind === "rewrite") {
+    const url = request.nextUrl.clone();
+    url.pathname = routing.pathname;
+    const headers = new Headers(request.headers);
+    headers.set(ADMIN_SUBDOMAIN_HEADER, "1");
+    return NextResponse.rewrite(url, { request: { headers } });
   }
 
   return NextResponse.next();

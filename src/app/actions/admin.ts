@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/dal";
+import { adminPath } from "@/lib/admin-path";
 import { slugify } from "@/lib/utils";
 import { logAdminAction } from "@/lib/audit";
 import { reportError, withErrorReporting } from "@/lib/monitoring";
@@ -127,7 +128,7 @@ export const createTitle = withErrorReporting(
 
     revalidatePath("/browse");
     revalidatePath("/admin/titles");
-    redirect(`/admin/titles/${title.id}/edit`);
+    redirect(await adminPath(`/titles/${title.id}/edit`));
   }
 );
 

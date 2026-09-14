@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { logout } from "@/app/actions/auth";
+import { getAdminEntryHref } from "@/lib/admin-routing";
 import NotificationBell from "@/components/NotificationBell";
 
 export default function Navbar({
@@ -40,7 +41,7 @@ export default function Navbar({
             </>
           )}
           {isAdmin && (
-            <Link href="/admin" className="hover:text-foreground">
+            <Link href={getAdminEntryHref()} className="hover:text-foreground">
               Admin
             </Link>
           )}

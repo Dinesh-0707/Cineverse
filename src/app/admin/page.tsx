@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getTopTitles, getViewTotals } from "@/lib/analytics";
+import { adminPath } from "@/lib/admin-path";
 import TopTitlesList from "@/components/admin/TopTitlesList";
 
 export default async function AdminDashboard() {
-  const [titleCount, userCount, activeSubs, seriesCount, viewTotals, topTitles] =
+  const [titleCount, userCount, activeSubs, seriesCount, viewTotals, topTitles, analyticsHref] =
     await Promise.all([
       prisma.title.count(),
       prisma.user.count(),
@@ -12,6 +13,7 @@ export default async function AdminDashboard() {
       prisma.title.count({ where: { type: "SERIES" } }),
       getViewTotals(),
       getTopTitles(5),
+      adminPath("/analytics"),
     ]);
 
   return (
@@ -30,7 +32,7 @@ export default async function AdminDashboard() {
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
             Most watched titles
           </h2>
-          <Link href="/admin/analytics" className="text-sm text-accent hover:underline">
+          <Link href={analyticsHref} className="text-sm text-accent hover:underline">
             View full analytics →
           </Link>
         </div>
