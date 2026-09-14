@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Hls from "hls.js";
 import { updateWatchProgress } from "@/app/actions/catalog";
 import TheatreSync from "@/components/TheatreSync";
 
@@ -13,6 +14,7 @@ const PREFS_KEY = "cineverse-player-prefs";
 export default function VideoPlayer({
   titleId,
   episodeId,
+  hlsManifestUrl,
   videoUrl,
   startAt,
   backHref,
@@ -22,6 +24,13 @@ export default function VideoPlayer({
 }: {
   titleId: string;
   episodeId?: string;
+  // Adaptive-bitrate manifest, preferred when playable. Today every title's
+  // hlsManifestUrl is just a copy of its plain-MP4 videoUrl (see
+  // prisma/schema.prisma), so hls.js will fail to parse it as HLS and this
+  // falls back to videoUrl below — that fallback is what actually plays the
+  // demo's content right now. Once real .m3u8 manifests exist, this starts
+  // adaptively streaming with no further changes needed here.
+  hlsManifestUrl: string;
   videoUrl: string;
   startAt: number;
   backHref: string;
@@ -51,6 +60,39 @@ export default function VideoPlayer({
   useEffect(() => {
     localStorage.setItem(PREFS_KEY, JSON.stringify({ audio, quality, subtitle }));
   }, [audio, quality, subtitle]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    let hls: Hls | null = null;
+
+    if (Hls.isSupported()) {
+      hls = new Hls();
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (!data.fatal) return;
+        // Not actually a parseable HLS manifest (every hlsManifestUrl today
+        // is a placeholder MP4, not real HLS) or a genuine network/media
+        // error — fall back to direct playback so the demo keeps working.
+        // A real .m3u8 URL here would instead just keep streaming.
+        hls?.destroy();
+        hls = null;
+        video.src = videoUrl;
+        video.play().catch(() => {});
+      });
+      hls.loadSource(hlsManifestUrl);
+      hls.attachMedia(video);
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      // Safari/iOS have native HLS support and don't need hls.js at all.
+      video.src = hlsManifestUrl;
+    } else {
+      video.src = videoUrl;
+    }
+
+    return () => {
+      hls?.destroy();
+    };
+  }, [hlsManifestUrl, videoUrl]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -175,13 +217,10 @@ export default function VideoPlayer({
         )}
       </div>
 
-      <video
-        ref={videoRef}
-        src={videoUrl}
-        controls
-        autoPlay
-        className="h-screen w-full"
-      />
+      {/* No src here — set imperatively above via hls.js or a direct
+          fallback, since the right source depends on runtime feature
+          detection (Hls.isSupported(), Safari's native HLS support). */}
+      <video ref={videoRef} controls autoPlay className="h-screen w-full" />
 
       {showtime && (
         <TheatreSync

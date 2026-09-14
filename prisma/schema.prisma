@@ -116,6 +116,13 @@ model Title {
   posterUrl       String
   backdropUrl     String
   videoUrl        String
+  // Adaptive-bitrate manifest for the player (see src/components/VideoPlayer.tsx)
+  // — currently holds the same placeholder MP4 URL as videoUrl, since none of
+  // this catalog's sample content is real HLS.
+  hlsManifestUrl  String
+  // Placeholder for a future DRM integration (e.g. Widevine/FairPlay license
+  // server config) — intentionally unused today, just reserving the shape.
+  drmConfig       Json?
   trailerUrl      String
   durationMinutes Int
   featured        Boolean        @default(false)
@@ -203,6 +210,8 @@ model Episode {
   episodeNumber   Int
   name            String
   videoUrl        String
+  hlsManifestUrl  String
+  drmConfig       Json?
   durationMinutes Int
   watchHistory    WatchHistory[]
 

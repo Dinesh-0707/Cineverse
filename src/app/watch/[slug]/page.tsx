@@ -45,6 +45,7 @@ export default async function WatchPage({
   await recordView(title.id, profile.id);
 
   const videoUrl = episode ? episode.videoUrl : title.videoUrl;
+  const hlsManifestUrl = episode ? episode.hlsManifestUrl : title.hlsManifestUrl;
   const heading = episode
     ? `${title.name} — S${episode.seasonNumber}E${episode.episodeNumber} ${episode.name}`
     : title.name;
@@ -59,6 +60,7 @@ export default async function WatchPage({
     <VideoPlayer
       titleId={title.id}
       episodeId={episode?.id}
+      hlsManifestUrl={hlsManifestUrl}
       videoUrl={videoUrl}
       startAt={startAt}
       backHref={`/title/${title.slug}`}

@@ -117,6 +117,7 @@ export const createTitle = withErrorReporting(
         posterUrl: uploads?.posterUrl ?? posterUrlFor(slug),
         backdropUrl: uploads?.backdropUrl ?? backdropUrlFor(slug),
         videoUrl: uploads?.videoUrl ?? sampleVideoFor(slug),
+        hlsManifestUrl: uploads?.videoUrl ?? sampleVideoFor(slug),
         trailerUrl: uploads?.trailerUrl ?? trailerVideoFor(slug),
         genres: { create: genreIds.map((genreId) => ({ genreId })) },
       },
@@ -156,6 +157,9 @@ export const updateTitle = withErrorReporting(
         data: {
           ...data,
           ...uploads,
+          // Kept in sync with videoUrl (also in ...uploads) — undefined
+          // when no new file was uploaded, which leaves the field untouched.
+          hlsManifestUrl: uploads?.videoUrl,
           genres: { create: genreIds.map((genreId) => ({ genreId })) },
         },
       }),
@@ -217,6 +221,7 @@ export const addEpisode = withErrorReporting(
           titleId,
           ...validatedFields.data,
           videoUrl: sampleVideoFor(seed),
+          hlsManifestUrl: sampleVideoFor(seed),
         },
       });
     } catch (err) {

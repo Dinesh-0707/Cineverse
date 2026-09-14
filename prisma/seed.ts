@@ -136,6 +136,7 @@ async function main() {
         posterUrl: posterUrlFor(slug),
         backdropUrl: backdropUrlFor(slug),
         videoUrl: sampleVideoFor(slug),
+        hlsManifestUrl: sampleVideoFor(slug),
         trailerUrl: trailerVideoFor(slug),
         genres: {
           create: movie.genres.map((g) => ({ genreId: genreIdByName.get(g)! })),
@@ -163,6 +164,7 @@ async function main() {
         posterUrl: posterUrlFor(slug),
         backdropUrl: backdropUrlFor(slug),
         videoUrl: sampleVideoFor(slug),
+        hlsManifestUrl: sampleVideoFor(slug),
         trailerUrl: trailerVideoFor(slug),
         genres: {
           create: series.genres.map((g) => ({ genreId: genreIdByName.get(g)! })),
@@ -189,6 +191,7 @@ async function main() {
           name: ep.name,
           durationMinutes: 22 + (ep.episode % 3) * 4,
           videoUrl: sampleVideoFor(epSeed),
+          hlsManifestUrl: sampleVideoFor(epSeed),
         },
       });
     }
@@ -212,6 +215,7 @@ async function main() {
       posterUrl: posterUrlFor(draftSlug),
       backdropUrl: backdropUrlFor(draftSlug),
       videoUrl: sampleVideoFor(draftSlug),
+      hlsManifestUrl: sampleVideoFor(draftSlug),
       trailerUrl: trailerVideoFor(draftSlug),
       genres: { create: [{ genreId: genreIdByName.get("Drama")! }] },
     },
@@ -238,6 +242,7 @@ async function main() {
       posterUrl: posterUrlFor(scheduledSlug),
       backdropUrl: backdropUrlFor(scheduledSlug),
       videoUrl: sampleVideoFor(scheduledSlug),
+      hlsManifestUrl: sampleVideoFor(scheduledSlug),
       trailerUrl: trailerVideoFor(scheduledSlug),
       genres: { create: [{ genreId: genreIdByName.get("Thriller")! }] },
     },
