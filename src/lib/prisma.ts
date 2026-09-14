@@ -1,22 +1,30 @@
 import { neonConfig } from "@neondatabase/serverless";
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaPg } from "@prisma/adapter-pg";
 import ws from "ws";
 import { PrismaClient } from "@/generated/prisma/client";
-
-// Node.js has no native WebSocket client on some versions (and inconsistent
-// behavior across the ones that do), which is what the Neon serverless
-// driver uses under the hood. Pinning a real implementation makes this work
-// identically everywhere (local dev, CI, Vercel) instead of depending on
-// whatever the current runtime happens to provide.
-neonConfig.webSocketConstructor = ws;
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-const adapter = new PrismaNeon({
-  connectionString: process.env.DATABASE_URL!,
-});
+// The WebSocket-based Neon adapter exists to give Vercel's serverless
+// functions connection pooling without exhausting Postgres' connection
+// limit across many short-lived invocations. Outside Vercel (local dev, CI,
+// tests) there's no such fleet of cold-starting functions — a single
+// long-lived process — so it buys nothing there, while its WebSocket
+// upgrade handshake is exactly the part that has proven unreliable in
+// GitHub Actions specifically (confirmed via scripts/check-db.ts: queries
+// failed inside @neondatabase/serverless's own WS handling with a blank
+// error, every time, only in that environment). A plain TCP connection
+// (@prisma/adapter-pg) has no such handshake and works everywhere normal
+// Postgres egress works.
+const adapter = process.env.VERCEL
+  ? (() => {
+      neonConfig.webSocketConstructor = ws;
+      return new PrismaNeon({ connectionString: process.env.DATABASE_URL! });
+    })()
+  : new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 
 export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
 

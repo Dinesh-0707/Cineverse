@@ -2,6 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { neonConfig } from "@neondatabase/serverless";
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaPg } from "@prisma/adapter-pg";
 import ws from "ws";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { slugify } from "../src/lib/utils";
@@ -13,9 +14,14 @@ import {
   trailerVideoFor,
 } from "../src/lib/media";
 
-neonConfig.webSocketConstructor = ws;
-
-const adapter = new PrismaNeon({ connectionString: process.env.DATABASE_URL! });
+// See src/lib/prisma.ts for why this only uses the WebSocket-based Neon
+// adapter on Vercel and a plain TCP connection everywhere else.
+const adapter = process.env.VERCEL
+  ? (() => {
+      neonConfig.webSocketConstructor = ws;
+      return new PrismaNeon({ connectionString: process.env.DATABASE_URL! });
+    })()
+  : new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
 const GENRES = [

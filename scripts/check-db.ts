@@ -1,12 +1,18 @@
 import "dotenv/config";
 import { neonConfig } from "@neondatabase/serverless";
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaPg } from "@prisma/adapter-pg";
 import ws from "ws";
 import { PrismaClient } from "../src/generated/prisma/client";
 
-neonConfig.webSocketConstructor = ws;
-
-const adapter = new PrismaNeon({ connectionString: process.env.DATABASE_URL! });
+// Mirrors src/lib/prisma.ts's adapter choice, so this checks the exact code
+// path the app actually uses in whatever environment it's run.
+const adapter = process.env.VERCEL
+  ? (() => {
+      neonConfig.webSocketConstructor = ws;
+      return new PrismaNeon({ connectionString: process.env.DATABASE_URL! });
+    })()
+  : new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
