@@ -18,8 +18,8 @@ export default async function AdminDashboard() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Dashboard</h1>
-      <div className="mt-8 grid gap-4 sm:grid-cols-5">
+      <h1 className="text-xl font-semibold">Dashboard</h1>
+      <div className="mt-6 grid gap-4 sm:grid-cols-5">
         <Stat label="Titles" value={titleCount} />
         <Stat label="Series" value={seriesCount} />
         <Stat label="Users" value={userCount} />
@@ -27,12 +27,12 @@ export default async function AdminDashboard() {
         <Stat label="Total Views" value={viewTotals.total} />
       </div>
 
-      <div className="mt-6 rounded-lg border border-border bg-surface p-6">
+      <div className="mt-6 rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+          <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
             Most watched titles
           </h2>
-          <Link href={analyticsHref} className="text-sm text-accent hover:underline">
+          <Link href={analyticsHref} className="text-sm text-[var(--admin-accent)] hover:underline">
             View full analytics →
           </Link>
         </div>
@@ -46,9 +46,9 @@ export default async function AdminDashboard() {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-6">
-      <p className="text-3xl font-bold">{value.toLocaleString()}</p>
-      <p className="mt-1 text-sm text-muted">{label}</p>
+    <div className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
+      <p className="text-2xl font-semibold">{value.toLocaleString()}</p>
+      <p className="mt-1 text-sm text-[var(--admin-text-secondary)]">{label}</p>
     </div>
   );
 }

@@ -23,6 +23,9 @@ type InitialValues = {
   trailerUrl?: string;
 };
 
+const inputClass =
+  "w-full rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--admin-accent)]";
+
 function toDatetimeLocal(date: Date) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
@@ -46,19 +49,11 @@ export default function TitleForm({
   return (
     <form action={formAction} className="mt-6 flex max-w-2xl flex-col gap-5">
       <Field label="Name" error={state?.errors?.name}>
-        <input
-          name="name"
-          defaultValue={initialValues?.name}
-          className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
-        />
+        <input name="name" defaultValue={initialValues?.name} className={inputClass} />
       </Field>
 
       <Field label="Type" error={state?.errors?.type}>
-        <select
-          name="type"
-          defaultValue={initialValues?.type ?? "MOVIE"}
-          className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
-        >
+        <select name="type" defaultValue={initialValues?.type ?? "MOVIE"} className={inputClass}>
           <option value="MOVIE">Movie</option>
           <option value="SERIES">Series</option>
         </select>
@@ -69,7 +64,7 @@ export default function TitleForm({
           name="description"
           defaultValue={initialValues?.description}
           rows={4}
-          className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className={inputClass}
         />
       </Field>
 
@@ -79,7 +74,7 @@ export default function TitleForm({
             name="releaseYear"
             type="number"
             defaultValue={initialValues?.releaseYear ?? new Date().getFullYear()}
-            className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+            className={inputClass}
           />
         </Field>
         <Field label="Duration (minutes)" error={state?.errors?.durationMinutes}>
@@ -87,7 +82,7 @@ export default function TitleForm({
             name="durationMinutes"
             type="number"
             defaultValue={initialValues?.durationMinutes ?? 90}
-            className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+            className={inputClass}
           />
         </Field>
       </div>
@@ -97,23 +92,23 @@ export default function TitleForm({
           name="maturityRating"
           placeholder="e.g. PG-13"
           defaultValue={initialValues?.maturityRating}
-          className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className={inputClass}
         />
       </Field>
 
       <Field label="Genres" error={state?.errors?.genreIds}>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2">
           {genres.map((genre) => (
             <label
               key={genre.id}
-              className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm"
+              className="flex items-center gap-2 rounded-[var(--admin-radius)] border border-[var(--admin-border)] px-3 py-1.5 text-sm"
             >
               <input
                 type="checkbox"
                 name="genreIds"
                 value={genre.id}
                 defaultChecked={initialValues?.genreIds.includes(genre.id)}
-                className="accent-accent"
+                className="accent-[var(--admin-accent)]"
               />
               {genre.name}
             </label>
@@ -121,19 +116,19 @@ export default function TitleForm({
         </div>
       </Field>
 
-      <div className="rounded-lg border border-border p-4">
+      <div className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] p-4">
         <p className="mb-3 text-sm font-medium">Publishing</p>
-        <label className="flex items-center gap-2 text-sm text-muted">
+        <label className="flex items-center gap-2 text-sm text-[var(--admin-text-secondary)]">
           <input
             type="checkbox"
             name="status"
             defaultChecked={(initialValues?.status ?? "DRAFT") === "PUBLISHED"}
-            className="accent-accent"
+            className="accent-[var(--admin-accent)]"
           />
           Published (visible to viewers). Leave unchecked to stage as a draft.
         </label>
         <div className="mt-3">
-          <label className="mb-1.5 block text-xs font-medium text-muted">
+          <label className="mb-1.5 block text-xs font-medium text-[var(--admin-text-secondary)]">
             Release date &amp; time (optional — schedule a future release)
           </label>
           <input
@@ -142,34 +137,34 @@ export default function TitleForm({
             defaultValue={
               initialValues?.releaseAt ? toDatetimeLocal(initialValues.releaseAt) : ""
             }
-            className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+            className={inputClass}
           />
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm text-muted">
+      <label className="flex items-center gap-2 text-sm text-[var(--admin-text-secondary)]">
         <input
           type="checkbox"
           name="featured"
           defaultChecked={initialValues?.featured}
-          className="accent-accent"
+          className="accent-[var(--admin-accent)]"
         />
         Feature on home page hero
       </label>
 
-      <label className="flex items-center gap-2 text-sm text-muted">
+      <label className="flex items-center gap-2 text-sm text-[var(--admin-text-secondary)]">
         <input
           type="checkbox"
           name="theatreRelease"
           defaultChecked={initialValues?.theatreRelease}
-          className="accent-accent"
+          className="accent-[var(--admin-accent)]"
         />
         Show in Theatre (new release, premium player)
       </label>
 
-      <div className="rounded-lg border border-border p-4">
+      <div className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] p-4">
         <p className="mb-1 text-sm font-medium">Media</p>
-        <p className="mb-4 text-xs text-muted">
+        <p className="mb-4 text-xs text-[var(--admin-text-secondary)]">
           Optional — upload your own poster, backdrop, video, or trailer. Anything
           left blank {initialValues ? "keeps its current file" : "gets a placeholder"}.
         </p>
@@ -206,7 +201,7 @@ export default function TitleForm({
       </div>
 
       {state?.message && (
-        <p className="rounded-md bg-accent/10 px-3 py-2 text-sm text-accent">
+        <p className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm text-[var(--admin-text-secondary)]">
           {state.message}
         </p>
       )}
@@ -214,7 +209,7 @@ export default function TitleForm({
       <button
         type="submit"
         disabled={pending}
-        className="cv-gradient-bg mt-2 w-fit rounded-md px-6 py-2.5 text-sm font-semibold text-black disabled:opacity-60"
+        className="mt-2 w-fit rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-5 py-2.5 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)] disabled:opacity-60"
       >
         {pending ? "Saving…" : submitLabel}
       </button>
@@ -233,9 +228,11 @@ function Field({
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-muted">{label}</label>
+      <label className="mb-1.5 block text-sm font-medium text-[var(--admin-text-secondary)]">
+        {label}
+      </label>
       {children}
-      {error && <p className="mt-1 text-xs text-accent">{error[0]}</p>}
+      {error && <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">{error[0]}</p>}
     </div>
   );
 }
@@ -258,17 +255,23 @@ function UploadField({
 
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-muted">{label}</label>
+      <label className="mb-1.5 block text-xs font-medium text-[var(--admin-text-secondary)]">
+        {label}
+      </label>
       {shown &&
         (previewKind === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element -- local object URLs/uploaded paths, not optimizable by next/image
           <img
             src={shown}
             alt=""
-            className="mb-2 h-20 w-full rounded-md border border-border object-cover"
+            className="mb-2 h-20 w-full rounded-[var(--admin-radius)] border border-[var(--admin-border)] object-cover"
           />
         ) : (
-          <video src={shown} muted className="mb-2 h-20 w-full rounded-md border border-border object-cover" />
+          <video
+            src={shown}
+            muted
+            className="mb-2 h-20 w-full rounded-[var(--admin-radius)] border border-[var(--admin-border)] object-cover"
+          />
         ))}
       <input
         type="file"
@@ -278,7 +281,7 @@ function UploadField({
           const file = e.target.files?.[0];
           setLocalPreview(file ? URL.createObjectURL(file) : null);
         }}
-        className="block w-full text-xs text-muted file:mr-3 file:rounded-md file:border-0 file:bg-border file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground hover:file:bg-border/70"
+        className="block w-full text-xs text-[var(--admin-text-secondary)] file:mr-3 file:rounded-[var(--admin-radius)] file:border-0 file:bg-[var(--admin-border)] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[var(--admin-text)] hover:file:opacity-80"
       />
     </div>
   );

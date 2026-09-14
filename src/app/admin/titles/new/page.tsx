@@ -7,7 +7,7 @@ export default async function NewTitlePage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">New Title</h1>
+      <h1 className="text-xl font-semibold">New Title</h1>
       <TitleForm genres={genres} action={createTitle} submitLabel="Create Title" />
     </div>
   );

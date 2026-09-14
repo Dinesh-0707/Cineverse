@@ -31,7 +31,7 @@ export default async function EditTitlePage({
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Edit Title</h1>
+      <h1 className="text-xl font-semibold">Edit Title</h1>
       <TitleForm
         genres={genres}
         action={boundUpdate}
@@ -65,9 +65,9 @@ export default async function EditTitlePage({
 
       <CastManager titleId={title.id} cast={title.cast} />
 
-      <div className="mt-10 max-w-2xl rounded-lg border border-accent/30 p-4">
+      <div className="mt-10 max-w-2xl rounded-[var(--admin-radius)] border border-[var(--admin-border)] p-4">
         <p className="text-sm font-medium">Danger Zone</p>
-        <p className="mt-1 text-xs text-muted">
+        <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">
           Permanently deletes this title, its episodes, showtimes, tickets, reviews, and cast
           credits. This can&apos;t be undone.
         </p>

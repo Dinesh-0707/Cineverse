@@ -11,6 +11,9 @@ type Showtime = {
   totalSeats: number;
 };
 
+const inputClass =
+  "rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--admin-accent)]";
+
 export default function ShowtimeManager({
   titleId,
   slug,
@@ -28,12 +31,12 @@ export default function ShowtimeManager({
 
   return (
     <div className="mt-10 max-w-2xl">
-      <h2 className="text-xl font-semibold">Showtimes</h2>
-      <p className="mt-1 text-xs text-muted">
+      <h2 className="text-lg font-semibold">Showtimes</h2>
+      <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">
         Viewers without a Theatre Ultra plan book tickets against these slots.
       </p>
 
-      <div className="mt-4 flex flex-col divide-y divide-border rounded-lg border border-border">
+      <div className="mt-4 flex flex-col divide-y divide-[var(--admin-border)] rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)]">
         {showtimes.map((s) => (
           <div key={s.id} className="flex items-center justify-between px-4 py-3 text-sm">
             <span>
@@ -47,56 +50,56 @@ export default function ShowtimeManager({
               <input type="hidden" name="showtimeId" value={s.id} />
               <input type="hidden" name="titleId" value={titleId} />
               <input type="hidden" name="slug" value={slug} />
-              <button type="submit" className="text-muted hover:text-accent">
+              <button
+                type="submit"
+                className="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+              >
                 Remove
               </button>
             </form>
           </div>
         ))}
         {showtimes.length === 0 && (
-          <p className="px-4 py-4 text-sm text-muted">No showtimes yet.</p>
+          <p className="px-4 py-4 text-sm text-[var(--admin-text-secondary)]">No showtimes yet.</p>
         )}
       </div>
 
       <form action={formAction} className="mt-4 flex flex-wrap items-end gap-3">
         <div>
-          <label className="mb-1 block text-xs text-muted">Date & time</label>
-          <input
-            name="startsAt"
-            type="datetime-local"
-            className="rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
-          />
+          <label className="mb-1 block text-xs text-[var(--admin-text-secondary)]">
+            Date &amp; time
+          </label>
+          <input name="startsAt" type="datetime-local" className={inputClass} />
           {state?.errors?.startsAt && (
-            <p className="mt-1 text-xs text-accent">{state.errors.startsAt[0]}</p>
+            <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">
+              {state.errors.startsAt[0]}
+            </p>
           )}
         </div>
         <div>
-          <label className="mb-1 block text-xs text-muted">Screen</label>
+          <label className="mb-1 block text-xs text-[var(--admin-text-secondary)]">Screen</label>
           <input
             name="screenName"
             placeholder="Screen 1"
             defaultValue="Screen 1"
-            className="w-28 rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
+            className={`w-28 ${inputClass}`}
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs text-muted">Seats</label>
-          <input
-            name="totalSeats"
-            type="number"
-            defaultValue={60}
-            className="w-20 rounded-md border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
-          />
+          <label className="mb-1 block text-xs text-[var(--admin-text-secondary)]">Seats</label>
+          <input name="totalSeats" type="number" defaultValue={60} className={`w-20 ${inputClass}`} />
         </div>
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md border border-border px-4 py-2 text-sm hover:border-foreground disabled:opacity-60"
+          className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] px-4 py-2 text-sm hover:border-[var(--admin-accent)] disabled:opacity-60"
         >
           {pending ? "Adding…" : "Add Showtime"}
         </button>
       </form>
-      {state?.message && <p className="mt-2 text-xs text-muted">{state.message}</p>}
+      {state?.message && (
+        <p className="mt-2 text-xs text-[var(--admin-text-secondary)]">{state.message}</p>
+      )}
     </div>
   );
 }

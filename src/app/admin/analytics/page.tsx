@@ -21,12 +21,12 @@ export default async function AnalyticsPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Analytics</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="text-xl font-semibold">Analytics</h1>
+      <p className="mt-1 text-sm text-[var(--admin-text-secondary)]">
         Playback activity across every profile on Cineverse.
       </p>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-5">
+      <div className="mt-6 grid gap-4 sm:grid-cols-5">
         <Stat label="Total views" value={totals.total} />
         <Stat label="Views, last 7 days" value={totals.last7d} />
         <Stat label="Views, last 24 hours" value={totals.last24h} />
@@ -38,8 +38,8 @@ export default async function AnalyticsPage() {
         />
       </div>
 
-      <div className="mt-6 rounded-lg border border-border bg-surface p-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+      <div className="mt-6 rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-6">
+        <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
           Views — last 14 days
         </h2>
         <div className="mt-6">
@@ -48,11 +48,11 @@ export default async function AnalyticsPage() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-surface p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+        <div className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-6">
+          <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
             Most watched titles
           </h2>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">
             Estimated revenue — illustrative, not real payment data.
           </p>
           <div className="mt-6">
@@ -60,26 +60,26 @@ export default async function AnalyticsPage() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-border bg-surface p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+        <div className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-6">
+          <h2 className="text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
             Views by genre
           </h2>
           <div className="mt-6 flex flex-col gap-3">
             {viewsByGenre.length === 0 && (
-              <p className="text-sm text-muted">No views recorded yet.</p>
+              <p className="text-sm text-[var(--admin-text-secondary)]">No views recorded yet.</p>
             )}
             {viewsByGenre.map((g) => (
               <div key={g.name} className="flex items-center gap-3">
-                <span className="w-24 shrink-0 truncate text-sm text-muted">{g.name}</span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-border">
+                <span className="w-24 shrink-0 truncate text-sm text-[var(--admin-text-secondary)]">
+                  {g.name}
+                </span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--admin-border)]">
                   <div
-                    className="cv-gradient-bg h-full rounded-full"
+                    className="h-full rounded-full bg-[var(--admin-text)]"
                     style={{ width: `${Math.max((g.count / maxGenre) * 100, 4)}%` }}
                   />
                 </div>
-                <span className="w-8 shrink-0 text-right text-sm font-semibold text-accent">
-                  {g.count}
-                </span>
+                <span className="w-8 shrink-0 text-right text-sm font-semibold">{g.count}</span>
               </div>
             ))}
           </div>
@@ -99,13 +99,13 @@ function Stat({
   format?: "currency";
 }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-6">
-      <p className="text-3xl font-bold">
+    <div className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
+      <p className="text-2xl font-semibold">
         {format === "currency"
           ? `$${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`
           : value.toLocaleString()}
       </p>
-      <p className="mt-1 text-sm text-muted">{label}</p>
+      <p className="mt-1 text-sm text-[var(--admin-text-secondary)]">{label}</p>
     </div>
   );
 }

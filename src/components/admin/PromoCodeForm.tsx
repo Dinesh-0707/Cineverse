@@ -3,6 +3,9 @@
 import { useActionState, useRef, useEffect } from "react";
 import { createPromoCode } from "@/app/actions/admin";
 
+const inputClass =
+  "rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--admin-accent)]";
+
 export default function PromoCodeForm() {
   const [state, formAction, pending] = useActionState(createPromoCode, undefined);
   const formRef = useRef<HTMLFormElement>(null);
@@ -16,12 +19,10 @@ export default function PromoCodeForm() {
   return (
     <form ref={formRef} action={formAction} className="mt-6 flex max-w-2xl flex-wrap items-start gap-3">
       <div>
-        <input
-          name="code"
-          placeholder="CODE"
-          className="w-40 rounded-md border border-border bg-surface px-4 py-2.5 text-sm uppercase outline-none focus:border-accent"
-        />
-        {state?.errors?.code && <p className="mt-1 text-xs text-accent">{state.errors.code[0]}</p>}
+        <input name="code" placeholder="CODE" className={`w-40 uppercase ${inputClass}`} />
+        {state?.errors?.code && (
+          <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">{state.errors.code[0]}</p>
+        )}
       </div>
       <div>
         <input
@@ -30,10 +31,12 @@ export default function PromoCodeForm() {
           placeholder="% off"
           min={1}
           max={100}
-          className="w-28 rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className={`w-28 ${inputClass}`}
         />
         {state?.errors?.discountPercent && (
-          <p className="mt-1 text-xs text-accent">{state.errors.discountPercent[0]}</p>
+          <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">
+            {state.errors.discountPercent[0]}
+          </p>
         )}
       </div>
       <div>
@@ -42,18 +45,18 @@ export default function PromoCodeForm() {
           type="number"
           placeholder="Max uses (optional)"
           min={1}
-          className="w-44 rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className={`w-44 ${inputClass}`}
         />
       </div>
       <button
         type="submit"
         disabled={pending}
-        className="cv-gradient-bg rounded-md px-5 py-2.5 text-sm font-semibold text-black disabled:opacity-60"
+        className="rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-4 py-2 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)] disabled:opacity-60"
       >
         {pending ? "Adding…" : "Add Code"}
       </button>
       {state?.message && state.message !== "Promo code created." && (
-        <p className="w-full text-xs text-accent">{state.message}</p>
+        <p className="w-full text-xs text-[var(--admin-text-secondary)]">{state.message}</p>
       )}
     </form>
   );

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { timeAgo } from "@/lib/utils";
+import StatusBadge from "@/components/admin/StatusBadge";
 
 const ACTION_LABELS: Record<string, string> = {
   "title.create": "Title created",
@@ -24,28 +25,28 @@ export default async function AdminAuditPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Audit Log</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="text-xl font-semibold">Audit Log</h1>
+      <p className="mt-1 text-sm text-[var(--admin-text-secondary)]">
         The last 100 admin actions across Cineverse.
       </p>
 
-      <div className="mt-8 flex flex-col divide-y divide-border rounded-lg border border-border">
+      <div className="mt-6 flex flex-col divide-y divide-[var(--admin-border)] rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)]">
         {entries.map((entry) => (
           <div key={entry.id} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
             <div>
-              <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted">
-                {ACTION_LABELS[entry.action] ?? entry.action}
-              </span>
+              <StatusBadge label={ACTION_LABELS[entry.action] ?? entry.action} variant="outline" />
               <p className="mt-1.5">{entry.description}</p>
-              <p className="mt-1 text-xs text-muted">{entry.adminEmail}</p>
+              <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">{entry.adminEmail}</p>
             </div>
-            <span className="shrink-0 whitespace-nowrap text-xs text-muted">
+            <span className="shrink-0 whitespace-nowrap text-xs text-[var(--admin-text-secondary)]">
               {timeAgo(entry.createdAt)}
             </span>
           </div>
         ))}
         {entries.length === 0 && (
-          <p className="px-4 py-8 text-center text-muted">No admin activity yet.</p>
+          <p className="px-4 py-8 text-center text-[var(--admin-text-secondary)]">
+            No admin activity yet.
+          </p>
         )}
       </div>
     </div>
