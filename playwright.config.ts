@@ -12,10 +12,16 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
+    // Deliberately `next dev`, not a production build: production mode hides
+    // real server error messages/stacks behind an opaque digest hash, which
+    // makes any server-side failure during E2E runs impossible to diagnose
+    // from CI logs. The production build itself is already verified by its
+    // own separate CI step — this only needs to exercise the same app code.
+    //
     // Upstash secrets are deliberately not forwarded here, so the auth rate
     // limiter fails open during the run — a suite that logs in/out repeatedly
     // would otherwise trip it and fail for reasons unrelated to the app.
-    command: "npm run start",
+    command: "npm run dev",
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
