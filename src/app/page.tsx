@@ -11,7 +11,7 @@ export default function LandingPage() {
           href="/login"
           className="cv-gradient-bg rounded-md px-4 py-2 text-sm font-semibold text-black"
         >
-          Sign In
+          Login
         </Link>
       </header>
 

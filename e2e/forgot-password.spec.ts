@@ -18,8 +18,12 @@ test("requesting a code shows the generic confirmation and moves to the code ste
   await page.getByPlaceholder("Email").fill("demo@cineverse.com");
   await page.getByRole("button", { name: "Send Code" }).click();
 
-  await expect(page.getByText(/If an account exists for that email/i)).toBeVisible();
-  await expect(page.getByPlaceholder("6-digit code")).toBeVisible();
+  await expect(page.getByText(/If an account exists for that email/i)).toBeVisible({
+    timeout: 15000,
+  });
+  // The request round-trips through a real Resend API call, so give it more
+  // room than the default timeout before treating it as stuck.
+  await expect(page.getByPlaceholder("6-digit code")).toBeVisible({ timeout: 15000 });
 });
 
 test("requesting a code for an unregistered email shows the same generic message", async ({ page }) => {
@@ -29,14 +33,18 @@ test("requesting a code for an unregistered email shows the same generic message
 
   // Same message regardless of whether the account exists — this endpoint
   // must not reveal which emails have accounts on Cineverse.
-  await expect(page.getByText(/If an account exists for that email/i)).toBeVisible();
+  await expect(page.getByText(/If an account exists for that email/i)).toBeVisible({
+    timeout: 15000,
+  });
 });
 
 test("rejects an incorrect code", async ({ page }) => {
   await page.goto("/forgot-password");
   await page.getByPlaceholder("Email").fill("demo@cineverse.com");
   await page.getByRole("button", { name: "Send Code" }).click();
-  await expect(page.getByPlaceholder("6-digit code")).toBeVisible();
+  // The request round-trips through a real Resend API call, so give it more
+  // room than the default timeout before treating it as stuck.
+  await expect(page.getByPlaceholder("6-digit code")).toBeVisible({ timeout: 15000 });
 
   await page.getByPlaceholder("6-digit code").fill("000000");
   await page.getByPlaceholder("New password").fill("whatever123");
