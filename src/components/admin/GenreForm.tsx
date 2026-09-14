@@ -19,19 +19,19 @@ export default function GenreForm() {
         <input
           name="name"
           placeholder="New genre name"
-          className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className="w-full rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--admin-accent)]"
         />
         {state?.errors?.name && (
-          <p className="mt-1 text-xs text-accent">{state.errors.name[0]}</p>
+          <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">{state.errors.name[0]}</p>
         )}
         {state?.message && state.message !== "Genre added." && (
-          <p className="mt-1 text-xs text-accent">{state.message}</p>
+          <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">{state.message}</p>
         )}
       </div>
       <button
         type="submit"
         disabled={pending}
-        className="cv-gradient-bg rounded-md px-5 py-2.5 text-sm font-semibold text-black disabled:opacity-60"
+        className="rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-4 py-2 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)] disabled:opacity-60"
       >
         {pending ? "Adding…" : "Add Genre"}
       </button>

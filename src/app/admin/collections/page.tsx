@@ -15,38 +15,47 @@ export default async function AdminCollectionsPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Collections</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="text-xl font-semibold">Collections</h1>
+      <p className="mt-1 text-sm text-[var(--admin-text-secondary)]">
         Hand-picked mood/theme rows shown on the home page, beyond genre.
       </p>
 
       <CollectionForm />
 
-      <div className="mt-8 overflow-x-auto rounded-lg border border-border">
+      <div className="mt-6 overflow-x-auto rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)]">
         <table className="w-full text-left text-sm">
-          <thead className="bg-surface text-muted">
+          <thead className="border-b border-[var(--admin-border)]">
             <tr>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Titles</th>
-              <th className="px-4 py-3 font-medium"></th>
+              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
+                Name
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
+                Titles
+              </th>
+              <th className="px-4 py-2.5"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-[var(--admin-border)]">
             {collections.map((c) => (
-              <tr key={c.id}>
-                <td className="px-4 py-3">{c.name}</td>
-                <td className="px-4 py-3 text-muted">{c._count.titles}</td>
-                <td className="px-4 py-3 text-right">
+              <tr key={c.id} className="hover:bg-[var(--admin-bg)]">
+                <td className="px-4 py-2.5 font-medium">{c.name}</td>
+                <td className="px-4 py-2.5 text-[var(--admin-text-secondary)]">
+                  {c._count.titles}
+                </td>
+                <td className="px-4 py-2.5 text-right">
                   <div className="flex justify-end gap-4">
                     <Link
                       href={`${collectionsBase}/${c.id}/edit`}
-                      className="text-muted hover:text-foreground"
+                      className="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
                     >
                       Manage Titles
                     </Link>
                     <form action={deleteCollection}>
                       <input type="hidden" name="collectionId" value={c.id} />
-                      <button type="submit" className="text-muted hover:text-accent">
+                      <button
+                        type="submit"
+                        className="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                      >
                         Delete
                       </button>
                     </form>
@@ -56,7 +65,7 @@ export default async function AdminCollectionsPage() {
             ))}
             {collections.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-muted">
+                <td colSpan={3} className="px-4 py-8 text-center text-[var(--admin-text-secondary)]">
                   No collections yet.
                 </td>
               </tr>

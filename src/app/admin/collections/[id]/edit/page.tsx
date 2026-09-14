@@ -19,8 +19,8 @@ export default async function EditCollectionPage({
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">{collection.name}</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="text-xl font-semibold">{collection.name}</h1>
+      <p className="mt-1 text-sm text-[var(--admin-text-secondary)]">
         Choose which titles appear in this collection&apos;s row on the home page.
       </p>
 

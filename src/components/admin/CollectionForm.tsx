@@ -19,23 +19,23 @@ export default function CollectionForm() {
         <input
           name="name"
           placeholder="Collection name, e.g. Weekend Binge"
-          className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className="w-full rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--admin-accent)]"
         />
         {state?.errors?.name && (
-          <p className="mt-1 text-xs text-accent">{state.errors.name[0]}</p>
+          <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">{state.errors.name[0]}</p>
         )}
       </div>
       <div className="flex-1">
         <input
           name="description"
           placeholder="Description (optional)"
-          className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className="w-full rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--admin-accent)]"
         />
       </div>
       <button
         type="submit"
         disabled={pending}
-        className="cv-gradient-bg rounded-md px-5 py-2.5 text-sm font-semibold text-black disabled:opacity-60"
+        className="rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-4 py-2 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)] disabled:opacity-60"
       >
         {pending ? "Adding…" : "Add Collection"}
       </button>

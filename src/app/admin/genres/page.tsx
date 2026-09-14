@@ -10,31 +10,40 @@ export default async function AdminGenresPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold">Genres</h1>
-      <p className="mt-1 text-sm text-muted">
+      <h1 className="text-xl font-semibold">Genres</h1>
+      <p className="mt-1 text-sm text-[var(--admin-text-secondary)]">
         Genres power the rows on the home page and the checkboxes on the title form.
       </p>
 
       <GenreForm />
 
-      <div className="mt-8 overflow-x-auto rounded-lg border border-border">
+      <div className="mt-6 overflow-x-auto rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)]">
         <table className="w-full text-left text-sm">
-          <thead className="bg-surface text-muted">
+          <thead className="border-b border-[var(--admin-border)]">
             <tr>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Titles</th>
-              <th className="px-4 py-3 font-medium"></th>
+              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
+                Name
+              </th>
+              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
+                Titles
+              </th>
+              <th className="px-4 py-2.5"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-[var(--admin-border)]">
             {genres.map((genre) => (
-              <tr key={genre.id}>
-                <td className="px-4 py-3">{genre.name}</td>
-                <td className="px-4 py-3 text-muted">{genre._count.titles}</td>
-                <td className="px-4 py-3 text-right">
+              <tr key={genre.id} className="hover:bg-[var(--admin-bg)]">
+                <td className="px-4 py-2.5 font-medium">{genre.name}</td>
+                <td className="px-4 py-2.5 text-[var(--admin-text-secondary)]">
+                  {genre._count.titles}
+                </td>
+                <td className="px-4 py-2.5 text-right">
                   <form action={deleteGenre}>
                     <input type="hidden" name="genreId" value={genre.id} />
-                    <button type="submit" className="text-muted hover:text-accent">
+                    <button
+                      type="submit"
+                      className="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                    >
                       Delete
                     </button>
                   </form>
@@ -43,7 +52,7 @@ export default async function AdminGenresPage() {
             ))}
             {genres.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-muted">
+                <td colSpan={3} className="px-4 py-8 text-center text-[var(--admin-text-secondary)]">
                   No genres yet.
                 </td>
               </tr>

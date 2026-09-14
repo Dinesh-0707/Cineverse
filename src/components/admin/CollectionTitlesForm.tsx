@@ -15,18 +15,18 @@ export default function CollectionTitlesForm({
 
   return (
     <form action={boundAction} className="mt-6 max-w-2xl">
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2">
         {titles.map((title) => (
           <label
             key={title.id}
-            className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm"
+            className="flex items-center gap-2 rounded-[var(--admin-radius)] border border-[var(--admin-border)] px-3 py-1.5 text-sm"
           >
             <input
               type="checkbox"
               name="titleIds"
               value={title.id}
               defaultChecked={selectedTitleIds.includes(title.id)}
-              className="accent-accent"
+              className="accent-[var(--admin-accent)]"
             />
             {title.name}
           </label>
@@ -35,7 +35,7 @@ export default function CollectionTitlesForm({
 
       <button
         type="submit"
-        className="cv-gradient-bg mt-6 rounded-md px-6 py-2.5 text-sm font-semibold text-black"
+        className="mt-6 rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-5 py-2 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)]"
       >
         Save Titles
       </button>
