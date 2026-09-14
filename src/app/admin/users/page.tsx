@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { forceLogoutUser, setUserSubscriptionStatus, toggleUserRole } from "@/app/actions/admin";
 import StatusBadge from "@/components/admin/StatusBadge";
+import ConfirmForm from "@/components/admin/ConfirmForm";
 
 export default async function AdminUsersPage() {
   const session = await verifySession();
@@ -72,39 +73,39 @@ export default async function AdminUsersPage() {
                 <td className="px-4 py-2.5 text-right">
                   <div className="flex justify-end gap-3 whitespace-nowrap text-sm">
                     {user.id !== session.userId && (
-                      <form action={toggleUserRole}>
-                        <input type="hidden" name="userId" value={user.id} />
-                        <button
-                          type="submit"
-                          className="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                        >
-                          {user.role === "ADMIN" ? "Demote" : "Make Admin"}
-                        </button>
-                      </form>
-                    )}
-                    <form action={setUserSubscriptionStatus}>
-                      <input type="hidden" name="userId" value={user.id} />
-                      <input
-                        type="hidden"
-                        name="status"
-                        value={user.subscriptionStatus === "ACTIVE" ? "CANCELED" : "ACTIVE"}
+                      <ConfirmForm
+                        action={toggleUserRole}
+                        hiddenFields={{ userId: user.id }}
+                        buttonLabel={user.role === "ADMIN" ? "Demote" : "Make Admin"}
+                        buttonClassName="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                        confirmMessage={
+                          user.role === "ADMIN"
+                            ? `Remove admin access from ${user.name}?`
+                            : `Make ${user.name} an admin? They'll get full access to this backoffice.`
+                        }
                       />
-                      <button
-                        type="submit"
-                        className="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                      >
-                        {user.subscriptionStatus === "ACTIVE" ? "Suspend" : "Activate"}
-                      </button>
-                    </form>
-                    <form action={forceLogoutUser}>
-                      <input type="hidden" name="userId" value={user.id} />
-                      <button
-                        type="submit"
-                        className="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                      >
-                        Force Logout
-                      </button>
-                    </form>
+                    )}
+                    <ConfirmForm
+                      action={setUserSubscriptionStatus}
+                      hiddenFields={{
+                        userId: user.id,
+                        status: user.subscriptionStatus === "ACTIVE" ? "CANCELED" : "ACTIVE",
+                      }}
+                      buttonLabel={user.subscriptionStatus === "ACTIVE" ? "Suspend" : "Activate"}
+                      buttonClassName="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                      confirmMessage={
+                        user.subscriptionStatus === "ACTIVE"
+                          ? `Suspend ${user.name}'s subscription?`
+                          : `Activate ${user.name}'s subscription?`
+                      }
+                    />
+                    <ConfirmForm
+                      action={forceLogoutUser}
+                      hiddenFields={{ userId: user.id }}
+                      buttonLabel="Force Logout"
+                      buttonClassName="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                      confirmMessage={`Force log out ${user.name} from all devices?`}
+                    />
                   </div>
                 </td>
               </tr>

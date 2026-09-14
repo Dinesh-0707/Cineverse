@@ -46,7 +46,21 @@ export default function ShowtimeManager({
               })}{" "}
               · {s.screenName} · {s.totalSeats} seats
             </span>
-            <form action={deleteShowtime}>
+            <form
+              action={deleteShowtime}
+              onSubmit={(e) => {
+                if (
+                  !confirm(
+                    `Remove the ${s.startsAt.toLocaleString("en-US", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })} showtime? Any booked tickets for it will be affected.`
+                  )
+                ) {
+                  e.preventDefault();
+                }
+              }}
+            >
               <input type="hidden" name="showtimeId" value={s.id} />
               <input type="hidden" name="titleId" value={titleId} />
               <input type="hidden" name="slug" value={slug} />

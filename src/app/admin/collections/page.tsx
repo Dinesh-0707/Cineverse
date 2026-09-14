@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { deleteCollection } from "@/app/actions/admin";
 import { adminPath } from "@/lib/admin-path";
 import CollectionForm from "@/components/admin/CollectionForm";
+import ConfirmForm from "@/components/admin/ConfirmForm";
 
 export default async function AdminCollectionsPage() {
   const [collections, collectionsBase] = await Promise.all([
@@ -50,15 +51,13 @@ export default async function AdminCollectionsPage() {
                     >
                       Manage Titles
                     </Link>
-                    <form action={deleteCollection}>
-                      <input type="hidden" name="collectionId" value={c.id} />
-                      <button
-                        type="submit"
-                        className="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                      >
-                        Delete
-                      </button>
-                    </form>
+                    <ConfirmForm
+                      action={deleteCollection}
+                      hiddenFields={{ collectionId: c.id }}
+                      buttonLabel="Delete"
+                      buttonClassName="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                      confirmMessage={`Delete collection "${c.name}"? This can't be undone.`}
+                    />
                   </div>
                 </td>
               </tr>

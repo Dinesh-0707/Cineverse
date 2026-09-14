@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { deletePromoCode, togglePromoActive } from "@/app/actions/admin";
 import PromoCodeForm from "@/components/admin/PromoCodeForm";
 import StatusBadge from "@/components/admin/StatusBadge";
+import ConfirmForm from "@/components/admin/ConfirmForm";
 
 export default async function AdminPromosPage() {
   const promos = await prisma.promoCode.findMany({ orderBy: { createdAt: "desc" } });
@@ -54,24 +55,24 @@ export default async function AdminPromosPage() {
                 </td>
                 <td className="px-4 py-2.5 text-right">
                   <div className="flex justify-end gap-3 text-sm">
-                    <form action={togglePromoActive}>
-                      <input type="hidden" name="promoId" value={promo.id} />
-                      <button
-                        type="submit"
-                        className="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                      >
-                        {promo.active ? "Deactivate" : "Activate"}
-                      </button>
-                    </form>
-                    <form action={deletePromoCode}>
-                      <input type="hidden" name="promoId" value={promo.id} />
-                      <button
-                        type="submit"
-                        className="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                      >
-                        Delete
-                      </button>
-                    </form>
+                    <ConfirmForm
+                      action={togglePromoActive}
+                      hiddenFields={{ promoId: promo.id }}
+                      buttonLabel={promo.active ? "Deactivate" : "Activate"}
+                      buttonClassName="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                      confirmMessage={
+                        promo.active
+                          ? `Deactivate promo code "${promo.code}"? Viewers won't be able to apply it anymore.`
+                          : `Activate promo code "${promo.code}"?`
+                      }
+                    />
+                    <ConfirmForm
+                      action={deletePromoCode}
+                      hiddenFields={{ promoId: promo.id }}
+                      buttonLabel="Delete"
+                      buttonClassName="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                      confirmMessage={`Delete promo code "${promo.code}"? This can't be undone.`}
+                    />
                   </div>
                 </td>
               </tr>

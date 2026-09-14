@@ -38,7 +38,14 @@ export default function EpisodeManager({
             <span>
               S{ep.seasonNumber}E{ep.episodeNumber} · {ep.name} ({ep.durationMinutes}m)
             </span>
-            <form action={deleteEpisode}>
+            <form
+              action={deleteEpisode}
+              onSubmit={(e) => {
+                if (!confirm(`Remove S${ep.seasonNumber}E${ep.episodeNumber} "${ep.name}"?`)) {
+                  e.preventDefault();
+                }
+              }}
+            >
               <input type="hidden" name="episodeId" value={ep.id} />
               <input type="hidden" name="titleId" value={titleId} />
               <button

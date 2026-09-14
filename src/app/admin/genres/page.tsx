@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { deleteGenre } from "@/app/actions/admin";
 import GenreForm from "@/components/admin/GenreForm";
+import ConfirmForm from "@/components/admin/ConfirmForm";
 
 export default async function AdminGenresPage() {
   const genres = await prisma.genre.findMany({
@@ -38,15 +39,13 @@ export default async function AdminGenresPage() {
                   {genre._count.titles}
                 </td>
                 <td className="px-4 py-2.5 text-right">
-                  <form action={deleteGenre}>
-                    <input type="hidden" name="genreId" value={genre.id} />
-                    <button
-                      type="submit"
-                      className="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                    >
-                      Delete
-                    </button>
-                  </form>
+                  <ConfirmForm
+                    action={deleteGenre}
+                    hiddenFields={{ genreId: genre.id }}
+                    buttonLabel="Delete"
+                    buttonClassName="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
+                    confirmMessage={`Delete genre "${genre.name}"? Titles using it will lose this genre.`}
+                  />
                 </td>
               </tr>
             ))}

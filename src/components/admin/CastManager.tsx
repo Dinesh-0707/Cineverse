@@ -42,7 +42,14 @@ export default function CastManager({
               {c.person.name} · {c.role}
               {c.characterName ? ` as ${c.characterName}` : ""}
             </span>
-            <form action={deleteCastMember}>
+            <form
+              action={deleteCastMember}
+              onSubmit={(e) => {
+                if (!confirm(`Remove ${c.person.name} (${c.role}) from the credits?`)) {
+                  e.preventDefault();
+                }
+              }}
+            >
               <input type="hidden" name="titleId" value={titleId} />
               <input type="hidden" name="personId" value={c.person.id} />
               <input type="hidden" name="role" value={c.role} />
