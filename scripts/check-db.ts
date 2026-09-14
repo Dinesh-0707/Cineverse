@@ -15,15 +15,35 @@ const adapter = process.env.VERCEL
   : new PrismaPg({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
 
+const MAX_ATTEMPTS = 8;
+const RETRY_DELAY_MS = 2000;
+
+// Neon's free tier suspends the compute after a period of inactivity —
+// CI runs are exactly the kind of infrequent access that triggers this. A
+// raw TCP connection to a suspended compute can be refused outright on the
+// first attempt while Neon wakes it back up, unlike the WebSocket/HTTP
+// drivers which retry through this transparently. Retrying here both
+// proves whether that's what's happening and doubles as a warm-up so the
+// compute is already awake by the time the real Playwright run needs it.
 async function main() {
-  const start = Date.now();
-  const count = await prisma.user.count();
-  console.log(`DB connection OK — ${count} users, ${Date.now() - start}ms`);
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const start = Date.now();
+    try {
+      const count = await prisma.user.count();
+      console.log(`DB connection OK (attempt ${attempt}) — ${count} users, ${Date.now() - start}ms`);
+      return;
+    } catch (err) {
+      const e = err as { code?: string; message?: string };
+      console.log(`Attempt ${attempt}/${MAX_ATTEMPTS} failed: ${e?.code ?? e?.message ?? err}`);
+      if (attempt === MAX_ATTEMPTS) throw err;
+      await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+    }
+  }
 }
 
 main()
   .catch((err) => {
-    console.error("DB connection FAILED");
+    console.error("DB connection FAILED after all retries");
     console.error("name:", err?.name);
     console.error("message:", err?.message);
     console.error("code:", err?.code);
