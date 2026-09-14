@@ -2,10 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentProfile, verifySession } from "@/lib/dal";
 import { TICKET_PRICE, TICKET_VALID_HOURS } from "@/lib/tickets";
 import { createNotification } from "@/lib/notifications";
+import { reportError, withErrorReporting } from "@/lib/monitoring";
 
 export async function bookShowtimeTicket(formData: FormData) {
   const profile = await getCurrentProfile();
@@ -42,8 +44,16 @@ export async function bookShowtimeTicket(formData: FormData) {
         validUntil,
       },
     });
-  } catch {
-    redirect(`/theatre/${slug}/tickets?error=seat-taken`);
+  } catch (err) {
+    // A unique-constraint conflict here just means someone else booked the
+    // same seat a moment ago — expected, not a bug, so it's not reported.
+    // Anything else is a real failure and was previously silently treated
+    // as "seat taken" too, hiding genuine errors from monitoring.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      redirect(`/theatre/${slug}/tickets?error=seat-taken`);
+    }
+    reportError(err, { flow: "theatre.bookShowtime", showtimeId, seatLabel });
+    redirect(`/theatre/${slug}/tickets?error=booking-failed`);
   }
 
   const session = await verifySession();
@@ -60,7 +70,9 @@ export async function bookShowtimeTicket(formData: FormData) {
   redirect(`/theatre/${slug}/tickets?booked=1`);
 }
 
-export async function buyInstantTicket(formData: FormData) {
+export const buyInstantTicket = withErrorReporting(
+  "theatre.buyInstantTicket",
+  async function buyInstantTicket(formData: FormData) {
   const profile = await getCurrentProfile();
   const titleId = formData.get("titleId");
   const slug = formData.get("slug");
@@ -98,4 +110,5 @@ export async function buyInstantTicket(formData: FormData) {
   revalidatePath(`/title/${slug}`);
   revalidatePath("/browse/tickets");
   redirect(`/watch/${slug}`);
-}
+  }
+);

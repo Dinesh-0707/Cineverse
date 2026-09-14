@@ -23,6 +23,7 @@ export default async function TicketsPage({
   const showtimeId = typeof sp.showtime === "string" ? sp.showtime : undefined;
   const booked = sp.booked === "1";
   const seatTaken = sp.error === "seat-taken";
+  const bookingFailed = sp.error === "booking-failed";
 
   const user = await getCurrentUser();
   const profile = await getCurrentProfile();
@@ -66,6 +67,11 @@ export default async function TicketsPage({
           {seatTaken && (
             <p className="mt-4 rounded-md border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent">
               That seat was just taken by someone else — pick another.
+            </p>
+          )}
+          {bookingFailed && (
+            <p className="mt-4 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+              Something went wrong booking that seat. Please try again.
             </p>
           )}
 

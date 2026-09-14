@@ -9,6 +9,7 @@ import { findPlan } from "@/lib/plans";
 import { findValidPromo } from "@/lib/promo";
 import { ensureReferralCode } from "@/lib/referral";
 import { createNotification } from "@/lib/notifications";
+import { withErrorReporting } from "@/lib/monitoring";
 
 export async function generateReferralCode() {
   const session = await verifySession();
@@ -26,7 +27,9 @@ export async function validatePromoCode(code: string) {
   return { valid: true as const, code: promo.code, discountPercent: promo.discountPercent };
 }
 
-export async function subscribe(formData: FormData) {
+export const subscribe = withErrorReporting("subscription.subscribe", async function subscribe(
+  formData: FormData
+) {
   const session = await verifySession();
   const planId = formData.get("plan");
   const cycle = formData.get("cycle") === "ANNUAL" ? "ANNUAL" : "MONTHLY";
@@ -74,26 +77,31 @@ export async function subscribe(formData: FormData) {
   });
 
   redirect("/profiles");
-}
+});
 
-export async function cancelSubscription() {
-  const session = await verifySession();
+export const cancelSubscription = withErrorReporting(
+  "subscription.cancel",
+  async function cancelSubscription() {
+    const session = await verifySession();
 
-  const user = await prisma.user.update({
-    where: { id: session.userId },
-    data: { subscriptionStatus: "CANCELED" },
-  });
+    const user = await prisma.user.update({
+      where: { id: session.userId },
+      data: { subscriptionStatus: "CANCELED" },
+    });
 
-  await createSession({
-    userId: user.id,
-    role: user.role,
-    subscriptionStatus: user.subscriptionStatus,
-  });
+    await createSession({
+      userId: user.id,
+      role: user.role,
+      subscriptionStatus: user.subscriptionStatus,
+    });
 
-  revalidatePath("/account");
-}
+    revalidatePath("/account");
+  }
+);
 
-export async function reactivateSubscription() {
+export const reactivateSubscription = withErrorReporting(
+  "subscription.reactivate",
+  async function reactivateSubscription() {
   const session = await verifySession();
 
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
@@ -111,4 +119,5 @@ export async function reactivateSubscription() {
   });
 
   revalidatePath("/account");
-}
+  }
+);

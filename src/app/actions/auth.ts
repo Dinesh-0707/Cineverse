@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { createSession, deleteSession } from "@/lib/session";
 import { checkAuthRateLimit } from "@/lib/rate-limit";
 import { sendPasswordResetEmail } from "@/lib/email";
+import { withErrorReporting } from "@/lib/monitoring";
 import {
   ForgotPasswordFormSchema,
   ForgotPasswordFormState,
@@ -29,7 +30,7 @@ async function getClientIp() {
 
 const RATE_LIMIT_MESSAGE = "Too many attempts. Please wait a minute and try again.";
 
-export async function signup(
+export const signup = withErrorReporting("auth.signup", async function signup(
   _state: SignupFormState,
   formData: FormData
 ): Promise<SignupFormState> {
@@ -70,9 +71,9 @@ export async function signup(
   });
 
   redirect("/plans");
-}
+});
 
-export async function login(
+export const login = withErrorReporting("auth.login", async function login(
   _state: LoginFormState,
   formData: FormData
 ): Promise<LoginFormState> {
@@ -114,7 +115,7 @@ export async function login(
   }
 
   redirect("/profiles");
-}
+});
 
 export async function logout() {
   await deleteSession();
@@ -124,10 +125,12 @@ export async function logout() {
 const GENERIC_RESET_MESSAGE =
   "If an account exists for that email, we've sent a 6-digit code to it.";
 
-export async function requestPasswordReset(
-  _state: ForgotPasswordFormState,
-  formData: FormData
-): Promise<ForgotPasswordFormState> {
+export const requestPasswordReset = withErrorReporting(
+  "auth.requestPasswordReset",
+  async function requestPasswordReset(
+    _state: ForgotPasswordFormState,
+    formData: FormData
+  ): Promise<ForgotPasswordFormState> {
   const ip = await getClientIp();
   const { success } = await checkAuthRateLimit(`reset-request:${ip}`);
   if (!success) {
@@ -168,12 +171,15 @@ export async function requestPasswordReset(
   await sendPasswordResetEmail(user.email, otp);
 
   return { message: GENERIC_RESET_MESSAGE, sent: true };
-}
+  }
+);
 
-export async function resetPassword(
-  _state: ResetPasswordFormState,
-  formData: FormData
-): Promise<ResetPasswordFormState> {
+export const resetPassword = withErrorReporting(
+  "auth.resetPassword",
+  async function resetPassword(
+    _state: ResetPasswordFormState,
+    formData: FormData
+  ): Promise<ResetPasswordFormState> {
   const ip = await getClientIp();
   const { success } = await checkAuthRateLimit(`reset-verify:${ip}`);
   if (!success) {
@@ -216,4 +222,5 @@ export async function resetPassword(
   ]);
 
   return { success: true };
-}
+  }
+);
