@@ -356,6 +356,27 @@ export const setUserSubscriptionStatus = withErrorReporting(
   }
 );
 
+export const forceLogoutUser = withErrorReporting(
+  "admin.user.forceLogout",
+  async function forceLogoutUser(formData: FormData) {
+    const session = await requireAdmin();
+    const userId = formData.get("userId");
+    if (typeof userId !== "string") throw new Error("Invalid user.");
+
+    // Bumping sessionVersion revokes every session this user currently
+    // holds, anywhere — their next request with an existing cookie will be
+    // treated as logged out (see verifySession in src/lib/dal.ts).
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { sessionVersion: { increment: 1 } },
+    });
+
+    await logAdminAction(session, "user.forceLogout", `Force-logged-out ${user.email}`);
+
+    revalidatePath("/admin/users");
+  }
+);
+
 export const createPromoCode = withErrorReporting(
   "admin.promo.create",
   async function createPromoCode(

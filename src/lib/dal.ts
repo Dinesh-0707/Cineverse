@@ -9,6 +9,24 @@ export const verifySession = cache(async () => {
   if (!session?.userId) {
     redirect("/login");
   }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { sessionVersion: true },
+  });
+
+  // A missing user (deleted) or a sessionVersion that no longer matches the
+  // token's claim (password changed, forgot-password reset completed, or an
+  // admin forced this session out) both mean the same thing: this JWT no
+  // longer represents a valid session, even though its signature still
+  // verifies fine. Route through /session-error (not redirect("/login")
+  // directly) so the stale cookie is cleared first — otherwise proxy.ts
+  // would see a still-well-formed JWT and immediately bounce the visitor
+  // from /login right back into the app using the same revoked session.
+  if (!user || user.sessionVersion !== session.sessionVersion) {
+    redirect("/session-error");
+  }
+
   return session;
 });
 

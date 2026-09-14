@@ -44,6 +44,12 @@ model User {
   subscriptionStatus SubscriptionStatus @default(NONE)
   subscriptionPlan   String?
   appliedPromoCode   String?
+  // Bumped whenever this user's existing sessions must all stop working
+  // (password change, forgot-password reset, admin force-logout) — every
+  // signed JWT carries the version it was issued at, and a mismatch against
+  // the current value here means that token is revoked even though its
+  // signature still verifies fine.
+  sessionVersion     Int                @default(1)
   createdAt          DateTime           @default(now())
   profiles           Profile[]
   notifications      Notification[]

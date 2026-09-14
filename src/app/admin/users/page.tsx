@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
-import { setUserSubscriptionStatus, toggleUserRole } from "@/app/actions/admin";
+import { forceLogoutUser, setUserSubscriptionStatus, toggleUserRole } from "@/app/actions/admin";
 
 export default async function AdminUsersPage() {
   const session = await verifySession();
@@ -63,6 +63,12 @@ export default async function AdminUsersPage() {
                       />
                       <button type="submit" className="text-muted hover:text-accent">
                         {user.subscriptionStatus === "ACTIVE" ? "Suspend" : "Activate"}
+                      </button>
+                    </form>
+                    <form action={forceLogoutUser}>
+                      <input type="hidden" name="userId" value={user.id} />
+                      <button type="submit" className="text-muted hover:text-red-400">
+                        Force Logout
                       </button>
                     </form>
                   </div>

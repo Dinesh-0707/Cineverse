@@ -1,0 +1,111 @@
+import { test, expect } from "@playwright/test";
+import bcrypt from "bcryptjs";
+import { findUserIdByEmail, setLatestResetTokenHash } from "./db";
+
+// Fresh, unauthenticated context for every test in this file — unlike most
+// specs in this project, these deliberately create and invalidate real
+// sessions, so they must never touch the demo/admin storageState files that
+// every other spec reuses (revoking one of those would break unrelated
+// tests running later in the same project).
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test("a valid session keeps working when nothing has changed", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByPlaceholder("Email").fill("demo@cineverse.com");
+  await page.getByPlaceholder("Password").fill("demo1234");
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.waitForURL(/\/profiles|\/browse/);
+
+  // Same cookie, a second protected navigation should still succeed.
+  await page.goto("/plans");
+  await expect(page).toHaveURL(/\/plans/);
+});
+
+test("an old session is rejected after the user resets their password", async ({ page }) => {
+  const email = `e2e-revoke-${Date.now()}@example.com`;
+
+  // A disposable account, never the shared demo/admin ones whose sessions
+  // other specs depend on.
+  await page.goto("/signup");
+  await page.getByPlaceholder("Full name").fill("Session Revoke Test");
+  await page.getByPlaceholder("Email").fill(email);
+  await page.getByPlaceholder("Password").fill("originalPass123");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Sign Up" }).click();
+  await page.waitForURL(/\/plans/);
+
+  // The session from signup works on a protected route before the reset.
+  await page.goto("/plans");
+  await expect(page).toHaveURL(/\/plans/);
+
+  await page.goto("/forgot-password");
+  await page.evaluate(() => {
+    document.querySelector("form")?.setAttribute("novalidate", "true");
+  });
+  await page.getByPlaceholder("Email").fill(email);
+  await page.getByRole("button", { name: "Send Code" }).click();
+  await expect(page.getByPlaceholder("6-digit code")).toBeVisible({ timeout: 15000 });
+
+  // Resend is sandboxed to the developer's own inbox in this environment,
+  // so there's no real code to receive here. requestPasswordReset already
+  // created a real token above (the UI wouldn't have advanced otherwise) —
+  // overwrite its hash with one this test knows, so the actual
+  // resetPassword server action can be exercised end to end.
+  const otp = "123456";
+  const otpHash = await bcrypt.hash(otp, 10);
+  const userId = await findUserIdByEmail(email);
+  await setLatestResetTokenHash(userId, otpHash);
+
+  await page.getByPlaceholder("6-digit code").fill(otp);
+  await page.getByPlaceholder("New password").fill("brandNewPass456");
+  await page.getByRole("button", { name: "Reset Password" }).click();
+  await expect(page.getByText("Password reset")).toBeVisible();
+
+  // The signup session's cookie is unchanged, but its sessionVersion claim
+  // is now stale — the reset bumped the stored version, so the same
+  // cookie must no longer grant access.
+  await page.goto("/plans");
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("admin force-logout invalidates the target user's session", async ({ page, browser }) => {
+  const email = `e2e-forcelogout-${Date.now()}@example.com`;
+
+  await page.goto("/signup");
+  await page.getByPlaceholder("Full name").fill("Force Logout Test");
+  await page.getByPlaceholder("Email").fill(email);
+  await page.getByPlaceholder("Password").fill("originalPass123");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Sign Up" }).click();
+  await page.waitForURL(/\/plans/);
+  await page.goto("/plans");
+  await expect(page).toHaveURL(/\/plans/);
+
+  // A separate browser context logged in as admin — must not reuse or
+  // mutate the shared e2e/.auth/admin.json session.
+  const adminContext = await browser.newContext();
+  const adminPage = await adminContext.newPage();
+  await adminPage.goto("/login");
+  await adminPage.getByPlaceholder("Email").fill("admin@cineverse.com");
+  await adminPage.getByPlaceholder("Password").fill("admin1234");
+  await adminPage.getByRole("button", { name: "Sign In" }).click();
+  await adminPage.waitForURL(/\/profiles|\/browse/);
+
+  await adminPage.goto("/admin/users");
+  const row = adminPage.locator("tr", { hasText: email });
+  await expect(row).toBeVisible();
+
+  // The row's own text doesn't change after this mutation, so wait for the
+  // actual round-trip instead of an assertion that would pass either way.
+  await Promise.all([
+    adminPage.waitForResponse(
+      (res) => res.url().includes("/admin/users") && res.request().method() === "POST"
+    ),
+    row.getByRole("button", { name: "Force Logout" }).click(),
+  ]);
+  await adminContext.close();
+
+  // The target user's original session must now be rejected.
+  await page.goto("/plans");
+  await expect(page).toHaveURL(/\/login/);
+});

@@ -68,6 +68,7 @@ export const signup = withErrorReporting("auth.signup", async function signup(
     userId: user.id,
     role: user.role,
     subscriptionStatus: user.subscriptionStatus,
+    sessionVersion: user.sessionVersion,
   });
 
   redirect("/plans");
@@ -108,6 +109,7 @@ export const login = withErrorReporting("auth.login", async function login(
     userId: user.id,
     role: user.role,
     subscriptionStatus: user.subscriptionStatus,
+    sessionVersion: user.sessionVersion,
   });
 
   if (user.subscriptionStatus !== "ACTIVE") {
@@ -217,7 +219,14 @@ export const resetPassword = withErrorReporting(
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
   await prisma.$transaction([
-    prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+    // Bumping sessionVersion here revokes every session issued before this
+    // reset — anyone (including whoever triggered the reset in the first
+    // place, elsewhere) is signed out and must log in again with the new
+    // password.
+    prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash, sessionVersion: { increment: 1 } },
+    }),
     prisma.passwordResetToken.update({ where: { id: token.id }, data: { used: true } }),
   ]);
 

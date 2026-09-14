@@ -10,6 +10,7 @@ export type SessionPayload = {
   userId: string;
   role: Role;
   subscriptionStatus: SubscriptionStatus;
+  sessionVersion: number;
 };
 
 async function encrypt(payload: SessionPayload) {

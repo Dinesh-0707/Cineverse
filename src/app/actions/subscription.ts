@@ -74,6 +74,7 @@ export const subscribe = withErrorReporting("subscription.subscribe", async func
     userId: user.id,
     role: user.role,
     subscriptionStatus: user.subscriptionStatus,
+    sessionVersion: user.sessionVersion,
   });
 
   redirect("/profiles");
@@ -93,6 +94,7 @@ export const cancelSubscription = withErrorReporting(
       userId: user.id,
       role: user.role,
       subscriptionStatus: user.subscriptionStatus,
+      sessionVersion: user.sessionVersion,
     });
 
     revalidatePath("/account");
@@ -116,6 +118,7 @@ export const reactivateSubscription = withErrorReporting(
     userId: updated.id,
     role: updated.role,
     subscriptionStatus: updated.subscriptionStatus,
+    sessionVersion: updated.sessionVersion,
   });
 
   revalidatePath("/account");
