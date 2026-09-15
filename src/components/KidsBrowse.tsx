@@ -55,7 +55,7 @@ export default function KidsBrowse({
           <Link
             key={title.id}
             href={`/title/${title.slug}`}
-            className="group flex flex-col items-center gap-2 transition hover:scale-105"
+            className="group flex flex-col items-center gap-2 transition hover:scale-105 focus-visible:scale-105"
           >
             <div
               className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border-4 shadow-lg"

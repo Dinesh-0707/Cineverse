@@ -21,13 +21,13 @@ export default function TheatreCard({
   return (
     <Link
       href={canWatch ? `/watch/${title.slug}` : `/theatre/${title.slug}/tickets`}
-      className="group relative block aspect-video w-full overflow-hidden rounded-lg border border-border bg-surface transition hover:border-accent"
+      className="group relative block aspect-video w-full overflow-hidden rounded-lg border border-border bg-surface transition hover:border-accent focus-visible:border-accent"
     >
       <Image
         src={title.backdropUrl}
         alt={title.name}
         fill
-        className="object-cover transition duration-300 group-hover:scale-105"
+        className="object-cover transition duration-300 group-hover:scale-105 group-focus-visible:scale-105"
         sizes="(min-width: 1024px) 45vw, 100vw"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />

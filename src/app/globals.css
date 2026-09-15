@@ -29,6 +29,28 @@ body {
   color: var(--foreground);
 }
 
+/* A visible focus indicator on every native interactive element (links,
+   buttons, inputs, radios) is what makes the app usable with a keyboard or
+   a TV remote's D-pad, not just a mouse — this is the app-wide baseline;
+   components with custom hover effects (TitleCard, Top10Row, ProfileGrid)
+   additionally mirror those effects on focus-visible so keyboard/remote
+   navigation looks the same as hovering with a mouse. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 .cv-gradient-text {
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
   -webkit-background-clip: text;

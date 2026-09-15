@@ -129,7 +129,7 @@ export default async function TitleDetailPage({
                   href={`/person/${c.person.id}`}
                   className="group flex w-20 flex-col items-center gap-2 text-center"
                 >
-                  <div className="relative h-16 w-16 overflow-hidden rounded-full border border-border transition group-hover:border-accent">
+                  <div className="relative h-16 w-16 overflow-hidden rounded-full border border-border transition group-hover:border-accent group-focus-visible:border-accent">
                     <Image
                       src={c.person.photoUrl}
                       alt={c.person.name}
@@ -138,7 +138,7 @@ export default async function TitleDetailPage({
                       sizes="64px"
                     />
                   </div>
-                  <span className="line-clamp-1 text-xs font-medium group-hover:text-accent">
+                  <span className="line-clamp-1 text-xs font-medium group-hover:text-accent group-focus-visible:text-accent">
                     {c.person.name}
                   </span>
                   <span className="line-clamp-1 text-[10px] text-muted">

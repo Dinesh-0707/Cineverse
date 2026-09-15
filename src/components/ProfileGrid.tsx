@@ -67,7 +67,7 @@ function ProfileTile({
           className="group relative flex h-24 w-24 items-center justify-center rounded-md text-3xl font-semibold text-white sm:h-32 sm:w-32"
           style={{ backgroundColor: profile.avatarColor }}
         >
-          <span className="absolute inset-0 flex items-center justify-center rounded-md bg-black/60 text-sm opacity-0 transition group-hover:opacity-100">
+          <span className="absolute inset-0 flex items-center justify-center rounded-md bg-black/60 text-sm opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
             Remove
           </span>
           {profile.name.charAt(0).toUpperCase()}

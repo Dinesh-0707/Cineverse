@@ -47,7 +47,7 @@ export default function TitleCard({ title }: { title: CardTitle }) {
       onMouseLeave={handleLeave}
       onFocus={handleEnter}
       onBlur={handleLeave}
-      className="relative flex w-32 flex-shrink-0 flex-col transition-transform duration-300 ease-out hover:z-30 hover:scale-110 sm:w-40"
+      className="relative flex w-32 flex-shrink-0 flex-col transition-transform duration-300 ease-out hover:z-30 hover:scale-110 focus-visible:z-30 focus-visible:scale-110 sm:w-40"
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-t-md bg-surface shadow-lg">
         {showPreview && title.trailerUrl ? (

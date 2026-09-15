@@ -48,7 +48,7 @@ function Top10Card({ title, rank }: { title: RowTitle; rank: number }) {
       onMouseLeave={handleLeave}
       onFocus={handleEnter}
       onBlur={handleLeave}
-      className="group relative flex flex-shrink-0 items-end hover:z-30"
+      className="group relative flex flex-shrink-0 items-end hover:z-30 focus-visible:z-30"
     >
       <span
         aria-hidden
@@ -56,7 +56,7 @@ function Top10Card({ title, rank }: { title: RowTitle; rank: number }) {
       >
         {rank}
       </span>
-      <div className="flex w-28 flex-shrink-0 flex-col -ml-3 transition-transform duration-300 ease-out group-hover:scale-110 sm:-ml-4 sm:w-36">
+      <div className="flex w-28 flex-shrink-0 flex-col -ml-3 transition-transform duration-300 ease-out group-hover:scale-110 group-focus-visible:scale-110 sm:-ml-4 sm:w-36">
         <div className="relative aspect-[2/3] w-full overflow-hidden rounded-t-md bg-surface shadow-lg">
           {showPreview && title.trailerUrl ? (
             <video
