@@ -101,6 +101,12 @@ export async function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
+// SECURITY NOTE: this matcher excludes "/api/*" entirely, so none of the
+// auth/subscription/admin-role redirects or the admin-subdomain block above
+// ever run for routes under src/app/api/. Any route added there (see
+// src/app/api/admin/uploads/route.ts for the current example) MUST perform
+// its own auth check (requireAdmin()/verifySession() from src/lib/dal.ts) —
+// it will NOT inherit protection from this file.
 export const config = {
   matcher: [
     "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|gif|webp)$).*)",
