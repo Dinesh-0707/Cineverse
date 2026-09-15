@@ -95,6 +95,11 @@ test("admin force-logout invalidates the target user's session", async ({ page, 
   const row = adminPage.locator("tr", { hasText: email });
   await expect(row).toBeVisible();
 
+  // Force Logout is confirm()-gated (see ConfirmForm) — Playwright
+  // auto-dismisses native dialogs unless a handler is registered, which
+  // would silently cancel the submission and hang this test.
+  adminPage.on("dialog", (dialog) => dialog.accept());
+
   // The row's own text doesn't change after this mutation, so wait for the
   // actual round-trip instead of an assertion that would pass either way.
   await Promise.all([
