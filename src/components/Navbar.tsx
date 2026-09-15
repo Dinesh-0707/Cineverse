@@ -35,6 +35,9 @@ export default function Navbar({
               <Link href="/browse/history" className="hover:text-foreground">
                 Recently Watched
               </Link>
+              <Link href="/browse/wrapped" className="hover:text-foreground">
+                ✨ Wrapped
+              </Link>
               <Link href="/browse/tickets" className="hover:text-foreground">
                 My Tickets
               </Link>
