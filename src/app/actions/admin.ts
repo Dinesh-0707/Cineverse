@@ -16,7 +16,6 @@ import {
   sampleVideoFor,
   trailerVideoFor,
 } from "@/lib/media";
-import { isUploadedFile, saveUpload } from "@/lib/uploads";
 import {
   CastFormSchema,
   CastFormState,
@@ -38,7 +37,24 @@ function isUniqueConstraintError(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
 
-async function resolveMediaUploads(formData: FormData) {
+// The actual file upload happens client-side against /api/admin/uploads
+// (see TitleForm's UploadField) — this form only ever receives back the
+// resulting URL as a plain string field. Since that field is still
+// ordinary form data, a request bypassing the normal UI could put an
+// arbitrary string there, so only URLs that plausibly came from our own
+// upload pipeline are trusted; anything else is treated the same as a
+// blank field (no change).
+function isTrustedUploadUrl(value: string): boolean {
+  if (value.startsWith("/uploads/")) return true; // local-disk fallback (no Blob store configured)
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.endsWith(".public.blob.vercel-storage.com");
+  } catch {
+    return false;
+  }
+}
+
+function resolveMediaUploads(formData: FormData) {
   const uploads: {
     posterUrl?: string;
     backdropUrl?: string;
@@ -46,20 +62,11 @@ async function resolveMediaUploads(formData: FormData) {
     trailerUrl?: string;
   } = {};
 
-  const jobs: [keyof typeof uploads, string, "image" | "video"][] = [
-    ["posterUrl", "posterFile", "image"],
-    ["backdropUrl", "backdropFile", "image"],
-    ["videoUrl", "videoFile", "video"],
-    ["trailerUrl", "trailerFile", "video"],
-  ];
-
-  for (const [key, fieldName, kind] of jobs) {
-    const file = formData.get(fieldName);
-    if (!isUploadedFile(file)) continue;
-
-    const result = await saveUpload(file, kind, kind === "image" ? "posters" : "videos");
-    if (result.error) return { error: result.error };
-    uploads[key] = result.url;
+  for (const key of ["posterUrl", "backdropUrl", "videoUrl", "trailerUrl"] as const) {
+    const value = formData.get(key);
+    if (typeof value === "string" && value.trim() !== "" && isTrustedUploadUrl(value)) {
+      uploads[key] = value;
+    }
   }
 
   return { uploads };
@@ -105,8 +112,7 @@ export const createTitle = withErrorReporting(
       return { errors: validatedFields.error.flatten().fieldErrors };
     }
 
-    const { uploads, error } = await resolveMediaUploads(formData);
-    if (error) return { message: error };
+    const { uploads } = resolveMediaUploads(formData);
 
     const { genreIds, ...data } = validatedFields.data;
     const slug = await uniqueSlug(data.name);
@@ -146,8 +152,7 @@ export const updateTitle = withErrorReporting(
       return { errors: validatedFields.error.flatten().fieldErrors };
     }
 
-    const { uploads, error } = await resolveMediaUploads(formData);
-    if (error) return { message: error };
+    const { uploads } = resolveMediaUploads(formData);
 
     const { genreIds, ...data } = validatedFields.data;
 

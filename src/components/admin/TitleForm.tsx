@@ -45,6 +45,8 @@ export default function TitleForm({
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const bumpUploading = (delta: number) => setUploadingCount((c) => c + delta);
 
   return (
     <form action={formAction} className="mt-6 flex max-w-2xl flex-col gap-5">
@@ -171,31 +173,39 @@ export default function TitleForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <UploadField
             label="Poster image"
-            name="posterFile"
+            urlFieldName="posterUrl"
+            kind="image"
             accept="image/*"
             previewUrl={initialValues?.posterUrl}
             previewKind="image"
+            onUploadingChange={bumpUploading}
           />
           <UploadField
             label="Backdrop image"
-            name="backdropFile"
+            urlFieldName="backdropUrl"
+            kind="image"
             accept="image/*"
             previewUrl={initialValues?.backdropUrl}
             previewKind="image"
+            onUploadingChange={bumpUploading}
           />
           <UploadField
             label="Video file"
-            name="videoFile"
+            urlFieldName="videoUrl"
+            kind="video"
             accept="video/*"
             previewUrl={initialValues?.videoUrl}
             previewKind="video"
+            onUploadingChange={bumpUploading}
           />
           <UploadField
             label="Trailer file"
-            name="trailerFile"
+            urlFieldName="trailerUrl"
+            kind="video"
             accept="video/*"
             previewUrl={initialValues?.trailerUrl}
             previewKind="video"
+            onUploadingChange={bumpUploading}
           />
         </div>
       </div>
@@ -208,10 +218,10 @@ export default function TitleForm({
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || uploadingCount > 0}
         className="mt-2 w-fit rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-5 py-2.5 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)] disabled:opacity-60"
       >
-        {pending ? "Saving…" : submitLabel}
+        {uploadingCount > 0 ? "Uploading…" : pending ? "Saving…" : submitLabel}
       </button>
     </form>
   );
@@ -239,18 +249,24 @@ function Field({
 
 function UploadField({
   label,
-  name,
+  urlFieldName,
+  kind,
   accept,
   previewUrl,
   previewKind,
+  onUploadingChange,
 }: {
   label: string;
-  name: string;
+  urlFieldName: string;
+  kind: "image" | "video";
   accept: string;
   previewUrl?: string;
   previewKind: "image" | "video";
+  onUploadingChange: (delta: number) => void;
 }) {
   const [localPreview, setLocalPreview] = useState<string | null>(null);
+  const [uploadedUrl, setUploadedUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const shown = localPreview ?? previewUrl;
 
   return (
@@ -275,14 +291,38 @@ function UploadField({
         ))}
       <input
         type="file"
-        name={name}
         accept={accept}
-        onChange={(e) => {
+        onChange={async (e) => {
           const file = e.target.files?.[0];
-          setLocalPreview(file ? URL.createObjectURL(file) : null);
+          if (!file) return;
+
+          setLocalPreview(URL.createObjectURL(file));
+          setUploadedUrl("");
+          setError(null);
+          onUploadingChange(1);
+          try {
+            const body = new FormData();
+            body.set("file", file);
+            body.set("kind", kind);
+            const res = await fetch("/api/admin/uploads", { method: "POST", body });
+            const data: { url?: string; error?: string } | null = await res
+              .json()
+              .catch(() => null);
+            if (!res.ok || !data?.url) {
+              setError(data?.error ?? "Upload failed. Please try again.");
+            } else {
+              setUploadedUrl(data.url);
+            }
+          } catch {
+            setError("Upload failed. Please try again.");
+          } finally {
+            onUploadingChange(-1);
+          }
         }}
         className="block w-full text-xs text-[var(--admin-text-secondary)] file:mr-3 file:rounded-[var(--admin-radius)] file:border-0 file:bg-[var(--admin-border)] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[var(--admin-text)] hover:file:opacity-80"
       />
+      <input type="hidden" name={urlFieldName} value={uploadedUrl} />
+      {error && <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">{error}</p>}
     </div>
   );
 }
