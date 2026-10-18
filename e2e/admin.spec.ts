@@ -6,14 +6,14 @@ test("admin can reach the titles backoffice and see the catalog", async ({ page 
   await expect(page.getByText("Crimson Horizon")).toBeVisible();
 });
 
-test("the admin sidebar offers only Access contents, Upload New, Analytics and Genres", async ({ page }) => {
+test("the admin sidebar offers only Access contents, Upload New, Analytics, Genres and Users", async ({ page }) => {
   // /admin itself lands on the first option.
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/contents$/);
 
   const nav = page.getByRole("navigation");
-  await expect(nav.getByRole("link")).toHaveText(["Access contents", "Upload New", "Analytics", "Genres"]);
-  for (const gone of ["Dashboard", "Titles", "Collections", "Users", "Promo Codes", "Audit Log"]) {
+  await expect(nav.getByRole("link")).toHaveText(["Access contents", "Upload New", "Analytics", "Genres", "Users"]);
+  for (const gone of ["Dashboard", "Titles", "Collections", "Promo Codes", "Audit Log"]) {
     await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
   }
 });
@@ -174,4 +174,31 @@ test("Genres: add, rename, duplicate check, and delete only when unused", async 
       await expect(row(target)).toHaveCount(0);
     }
   }
+});
+
+test("Users: search, status filter and the user detail actions", async ({ page }) => {
+  await page.goto("/admin/users");
+  await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
+
+  await page.getByPlaceholder("Search email").fill("demo@cineverse.com");
+  await page.getByRole("button", { name: "Apply" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "demo@cineverse.com" });
+  await expect(row).toHaveCount(1);
+
+  await page.getByPlaceholder("Search email").fill("nobody-has-this-email");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("No users match that search.")).toBeVisible();
+
+  // Another user's page offers all three actions.
+  await page.goto("/admin/users?q=demo@cineverse.com");
+  await row.getByRole("link", { name: "Open" }).click();
+  await expect(page.getByRole("button", { name: /^(Suspend|Activate) account$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Force logout everywhere" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Make|Remove) admin$/ })).toBeVisible();
+
+  // Your own page can't suspend or demote you.
+  await page.goto("/admin/users?q=admin@cineverse.com");
+  await page.getByRole("link", { name: "Open" }).first().click();
+  await expect(page.getByRole("button", { name: "Force logout everywhere" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Suspend account|Make admin|Remove admin/ })).toHaveCount(0);
 });

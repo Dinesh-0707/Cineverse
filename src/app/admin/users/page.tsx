@@ -1,118 +1,107 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { verifySession } from "@/lib/dal";
-import { forceLogoutUser, setUserSubscriptionStatus, toggleUserRole } from "@/app/actions/admin";
+import { adminPath } from "@/lib/admin-path";
 import StatusBadge from "@/components/admin/StatusBadge";
-import ConfirmForm from "@/components/admin/ConfirmForm";
 
-export default async function AdminUsersPage() {
-  const session = await verifySession();
-  const users = await prisma.user.findMany({
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      subscriptionStatus: true,
-      subscriptionPlan: true,
-      createdAt: true,
-      _count: { select: { profiles: true } },
-    },
-  });
+const STATUS_FILTERS = {
+  ACTIVE: "Active",
+  CANCELED: "Suspended",
+  NONE: "No subscription",
+} as const;
+
+function statusLabel(status: string) {
+  return STATUS_FILTERS[status as keyof typeof STATUS_FILTERS] ?? status;
+}
+
+export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const status =
+    typeof sp.status === "string" && sp.status in STATUS_FILTERS
+      ? (sp.status as keyof typeof STATUS_FILTERS)
+      : "";
+
+  const [users, base] = await Promise.all([
+    prisma.user.findMany({
+      where: {
+        ...(q ? { email: { contains: q, mode: "insensitive" as const } } : {}),
+        ...(status ? { subscriptionStatus: status } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: { id: true, name: true, email: true, role: true, subscriptionStatus: true },
+    }),
+    adminPath("/users"),
+  ]);
+
+  const inputClass =
+    "rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--admin-accent)]";
 
   return (
-    <div>
+    <div className="max-w-3xl">
       <h1 className="text-xl font-semibold">Users</h1>
-      <div className="mt-6 overflow-x-auto rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)]">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-[var(--admin-border)]">
-            <tr>
-              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
-                Name
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
-                Email
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
-                Role
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
-                Subscription
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-[var(--admin-text-secondary)]">
-                Profiles
-              </th>
-              <th className="px-4 py-2.5"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--admin-border)]">
-            {users.map((user) => (
-              <tr key={user.id} className="hover:bg-[var(--admin-bg)]">
-                <td className="px-4 py-2.5 font-medium">{user.name}</td>
-                <td className="px-4 py-2.5 text-[var(--admin-text-secondary)]">{user.email}</td>
-                <td className="px-4 py-2.5 text-[var(--admin-text-secondary)]">{user.role}</td>
-                <td className="px-4 py-2.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {user.subscriptionStatus === "ACTIVE" ? (
-                      <StatusBadge label="Active" variant="solid" />
-                    ) : user.subscriptionStatus === "CANCELED" ? (
-                      <StatusBadge label="Suspended" variant="outline" />
-                    ) : (
-                      <StatusBadge label="None" variant="dashed" />
-                    )}
-                    {user.subscriptionPlan && (
-                      <span className="text-xs text-[var(--admin-text-secondary)]">
-                        {user.subscriptionPlan}
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-4 py-2.5 text-[var(--admin-text-secondary)]">
-                  {user._count.profiles}
-                </td>
-                <td className="px-4 py-2.5 text-right">
-                  <div className="flex justify-end gap-3 whitespace-nowrap text-sm">
-                    {user.id !== session.userId && (
-                      <ConfirmForm
-                        action={toggleUserRole}
-                        hiddenFields={{ userId: user.id }}
-                        buttonLabel={user.role === "ADMIN" ? "Demote" : "Make Admin"}
-                        buttonClassName="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                        confirmMessage={
-                          user.role === "ADMIN"
-                            ? `Remove admin access from ${user.name}?`
-                            : `Make ${user.name} an admin? They'll get full access to this backoffice.`
-                        }
-                      />
-                    )}
-                    <ConfirmForm
-                      action={setUserSubscriptionStatus}
-                      hiddenFields={{
-                        userId: user.id,
-                        status: user.subscriptionStatus === "ACTIVE" ? "CANCELED" : "ACTIVE",
-                      }}
-                      buttonLabel={user.subscriptionStatus === "ACTIVE" ? "Suspend" : "Activate"}
-                      buttonClassName="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                      confirmMessage={
-                        user.subscriptionStatus === "ACTIVE"
-                          ? `Suspend ${user.name}'s subscription?`
-                          : `Activate ${user.name}'s subscription?`
-                      }
-                    />
-                    <ConfirmForm
-                      action={forceLogoutUser}
-                      hiddenFields={{ userId: user.id }}
-                      buttonLabel="Force Logout"
-                      buttonClassName="text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]"
-                      confirmMessage={`Force log out ${user.name} from all devices?`}
-                    />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+
+      <form method="get" className="mt-6 flex flex-wrap items-center gap-3">
+        <input
+          name="q"
+          defaultValue={q}
+          placeholder="Search email"
+          aria-label="Search email"
+          className={`w-56 ${inputClass}`}
+        />
+        <select name="status" defaultValue={status} aria-label="Filter by status" className={inputClass}>
+          <option value="">Status: all</option>
+          {Object.entries(STATUS_FILTERS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          className="rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-4 py-2 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)]"
+        >
+          Apply
+        </button>
+        {(q || status) && (
+          <Link href={base} className="text-sm text-[var(--admin-text-secondary)] hover:text-[var(--admin-accent)]">
+            Clear
+          </Link>
+        )}
+      </form>
+
+      <ul className="mt-4 divide-y divide-[var(--admin-border)] rounded-[var(--admin-radius)] border border-[var(--admin-border)] bg-[var(--admin-surface)]">
+        {users.map((user) => (
+          <li key={user.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">
+                {user.name}
+                {user.role === "ADMIN" && (
+                  <span className="ml-2 align-middle">
+                    <StatusBadge label="Admin" variant="outline" />
+                  </span>
+                )}
+              </p>
+              <p className="truncate text-xs text-[var(--admin-text-secondary)]">{user.email}</p>
+            </div>
+            <span className="text-sm text-[var(--admin-text-secondary)]">
+              {statusLabel(user.subscriptionStatus)}
+            </span>
+            <Link
+              href={`${base}/${user.id}`}
+              className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] px-3 py-1 text-sm hover:border-[var(--admin-accent)] hover:text-[var(--admin-accent)]"
+            >
+              Open
+            </Link>
+          </li>
+        ))}
+        {users.length === 0 && (
+          <li className="px-4 py-8 text-center text-sm text-[var(--admin-text-secondary)]">
+            No users match that search.
+          </li>
+        )}
+      </ul>
+      <p className="mt-3 text-xs text-[var(--admin-text-secondary)]">Newest first. Admins are marked.</p>
     </div>
   );
 }

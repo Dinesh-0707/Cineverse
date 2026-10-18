@@ -380,7 +380,7 @@ export const toggleUserRole = withErrorReporting(
 
     await logAdminAction(session, "user.role", `Changed ${user.email}'s role to ${newRole}`);
 
-    revalidatePath("/admin/users");
+    revalidatePath("/admin/users", "layout");
   }
 );
 
@@ -394,6 +394,9 @@ export const setUserSubscriptionStatus = withErrorReporting(
     if (status !== "ACTIVE" && status !== "CANCELED") {
       throw new Error("Invalid status.");
     }
+    if (userId === session.userId) {
+      throw new Error("You can't change your own account status.");
+    }
 
     const user = await prisma.user.update({
       where: { id: userId },
@@ -406,7 +409,7 @@ export const setUserSubscriptionStatus = withErrorReporting(
       `Set ${user.email}'s subscription to ${status}`
     );
 
-    revalidatePath("/admin/users");
+    revalidatePath("/admin/users", "layout");
   }
 );
 
@@ -427,7 +430,7 @@ export const forceLogoutUser = withErrorReporting(
 
     await logAdminAction(session, "user.forceLogout", `Force-logged-out ${user.email}`);
 
-    revalidatePath("/admin/users");
+    revalidatePath("/admin/users", "layout");
   }
 );
 
