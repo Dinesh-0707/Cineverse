@@ -21,7 +21,7 @@ export default function TheatreCard({
   return (
     <Link
       href={canWatch ? `/watch/${title.slug}` : `/theatre/${title.slug}/tickets`}
-      className="group relative block aspect-video w-full overflow-hidden rounded-lg border border-border bg-surface transition hover:border-accent focus-visible:border-accent"
+      className="group relative block min-h-64 w-full overflow-hidden sm:aspect-video sm:min-h-0 rounded-lg border border-border bg-surface transition hover:border-accent focus-visible:border-accent"
     >
       <Image
         src={title.backdropUrl}
@@ -32,11 +32,10 @@ export default function TheatreCard({
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
 
-      <span className="cv-gradient-bg absolute left-4 top-4 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-black">
-        New Release
-      </span>
-
       <div className="absolute inset-x-0 bottom-0 p-5">
+        <span className="cv-gradient-bg mb-2 inline-block rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-black">
+          New Release
+        </span>
         <h3 className="text-xl font-bold sm:text-2xl">{title.name}</h3>
         <div className="mt-1 flex items-center gap-2 text-xs text-muted">
           <span>{title.releaseYear}</span>

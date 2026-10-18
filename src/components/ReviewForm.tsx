@@ -37,7 +37,7 @@ export default function ReviewForm({
             onClick={() => setRating(n)}
             onMouseEnter={() => setHovered(n)}
             onMouseLeave={() => setHovered(0)}
-            className={n <= (hovered || rating) ? "text-accent" : "text-border"}
+            className={`flex h-11 min-w-11 items-center justify-center ${n <= (hovered || rating) ? "text-accent" : "text-border"}`}
             aria-label={`Rate ${n} stars`}
           >
             ★
@@ -53,7 +53,7 @@ export default function ReviewForm({
         defaultValue={initialComment ?? ""}
         placeholder="Optional comment…"
         rows={2}
-        className="mt-3 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent"
+        className="mt-3 w-full rounded-md border border-border bg-background px-3 py-2 text-base outline-none focus:border-accent sm:text-sm"
       />
 
       {state?.message && <p className="mt-2 text-xs text-muted">{state.message}</p>}
@@ -61,7 +61,7 @@ export default function ReviewForm({
       <button
         type="submit"
         disabled={pending || rating === 0}
-        className="cv-gradient-bg mt-3 rounded-md px-5 py-2 text-sm font-semibold text-black disabled:opacity-60"
+        className="cv-gradient-bg mt-3 min-h-11 rounded-md px-5 py-2 text-sm font-semibold text-black disabled:opacity-60"
       >
         {pending ? "Saving…" : "Submit Review"}
       </button>

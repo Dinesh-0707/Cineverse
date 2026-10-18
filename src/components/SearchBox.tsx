@@ -54,7 +54,7 @@ export default function SearchBox({ initialQuery }: { initialQuery: string }) {
           placeholder="Search movies and shows"
           autoFocus
           autoComplete="off"
-          className="w-full rounded-md border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-accent"
+          className="w-full rounded-md border border-border bg-surface px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
         />
       </form>
 

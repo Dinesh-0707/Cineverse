@@ -125,11 +125,11 @@ export default function VideoPlayer({
   }, [titleId, episodeId, startAt]);
 
   return (
-    <div className="relative min-h-screen bg-black">
-      <div className="absolute left-4 top-4 z-10 flex items-center gap-3 sm:left-8 sm:top-6">
+    <div className="relative min-h-dvh bg-black">
+      <div className="absolute left-4 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-center gap-3 sm:left-8 sm:top-6">
         <Link
           href={backHref}
-          className="flex items-center gap-2 rounded-md bg-black/50 px-3 py-2 text-sm text-white backdrop-blur hover:bg-black/70"
+          className="flex min-h-11 items-center gap-2 rounded-md bg-black/50 px-3 py-2 text-sm text-white backdrop-blur hover:bg-black/70"
         >
           ← Back
         </Link>
@@ -140,10 +140,10 @@ export default function VideoPlayer({
         )}
       </div>
 
-      <div className="absolute right-4 top-4 z-10 sm:right-8 sm:top-6">
+      <div className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-10 sm:right-8 sm:top-6">
         <button
           onClick={() => setSettingsOpen((v) => !v)}
-          className="flex h-10 w-10 items-center justify-center rounded-md bg-black/50 text-lg text-white backdrop-blur hover:bg-black/70"
+          className="flex h-11 w-11 items-center justify-center rounded-md bg-black/50 text-lg text-white backdrop-blur hover:bg-black/70"
           aria-label="Playback settings"
         >
           ⚙
@@ -220,7 +220,10 @@ export default function VideoPlayer({
       {/* No src here — set imperatively above via hls.js or a direct
           fallback, since the right source depends on runtime feature
           detection (Hls.isSupported(), Safari's native HLS support). */}
-      <video ref={videoRef} controls autoPlay className="h-screen w-full" />
+      <video ref={videoRef} controls autoPlay className="h-dvh w-full" />
+      <p className="pointer-events-none absolute inset-x-0 top-[calc(max(1rem,env(safe-area-inset-top))+3.5rem)] hidden px-4 text-center text-xs text-muted portrait:block sm:portrait:hidden">
+        Rotate your phone or tap fullscreen for a bigger picture.
+      </p>
 
       {showtime && (
         <TheatreSync

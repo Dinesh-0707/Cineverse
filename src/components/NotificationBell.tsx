@@ -67,7 +67,7 @@ export default function NotificationBell() {
       <button
         onClick={handleOpen}
         aria-label="Notifications"
-        className="relative flex h-9 w-9 items-center justify-center rounded-md text-lg text-muted hover:text-foreground"
+        className="relative flex h-11 w-11 items-center justify-center rounded-md text-lg text-muted hover:text-foreground"
       >
         🔔
         {unreadCount > 0 && (

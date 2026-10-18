@@ -15,9 +15,9 @@ export default function Navbar({
   isKids?: boolean;
 }) {
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 bg-gradient-to-b from-black/90 to-transparent px-6 py-4 sm:px-12">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-gradient-to-b from-black/90 to-transparent px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-12 sm:py-4">
       <div className="flex items-center gap-8">
-        <Link href="/browse" className="text-xl font-bold cv-gradient-text">
+        <Link href="/browse" className="inline-flex min-h-11 items-center text-lg font-bold cv-gradient-text sm:text-xl">
           CINEVERSE
         </Link>
         <nav className="hidden gap-5 text-sm text-muted sm:flex">
@@ -51,14 +51,14 @@ export default function Navbar({
         </nav>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-1 sm:gap-4">
         {!isKids && (
-          <Link href="/browse/search" className="text-muted hover:text-foreground sm:hidden">
+          <Link href="/browse/search" className="inline-flex min-h-11 items-center px-1.5 text-muted hover:text-foreground sm:hidden">
             Search
           </Link>
         )}
         {!isKids && <NotificationBell />}
-        <Link href="/account" className="flex items-center gap-2 text-sm text-muted hover:text-foreground">
+        <Link href="/account" className="flex min-h-11 min-w-11 items-center justify-center gap-2 text-sm text-muted hover:text-foreground">
           <span
             className="flex h-8 w-8 items-center justify-center rounded-md text-sm font-semibold text-white"
             style={{ backgroundColor: avatarColor }}
@@ -68,7 +68,7 @@ export default function Navbar({
           <span className="hidden sm:inline">{profileName}</span>
         </Link>
         <form action={logout}>
-          <button type="submit" className="text-sm text-muted hover:text-foreground">
+          <button type="submit" className="inline-flex min-h-11 items-center whitespace-nowrap px-1.5 text-sm text-muted hover:text-foreground">
             Sign out
           </button>
         </form>
