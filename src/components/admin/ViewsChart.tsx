@@ -37,6 +37,7 @@ export default function ViewsChart({ data }: { data: DayCount[] }) {
                       {new Date(d.date).toLocaleDateString("en-US", {
                         month: "short",
                         day: "numeric",
+                        timeZone: "UTC",
                       })}
                     </div>
                   </div>
@@ -58,7 +59,11 @@ export default function ViewsChart({ data }: { data: DayCount[] }) {
         {data.map((d, i) => (
           <div key={d.date} className="flex-1 text-center">
             {i % Math.ceil(data.length / 7) === 0 || i === data.length - 1
-              ? new Date(d.date).toLocaleDateString("en-US", { day: "numeric" })
+              ? new Date(d.date).toLocaleDateString("en-US", {
+                  ...(data.length > 14 ? { month: "short" } : {}),
+                  day: "numeric",
+                  timeZone: "UTC",
+                })
               : ""}
           </div>
         ))}

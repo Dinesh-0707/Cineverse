@@ -2,9 +2,9 @@
 
 import bcrypt from "bcryptjs";
 import { randomInt } from "crypto";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getClientIp } from "@/lib/client-ip";
 import { createSession, deleteSession } from "@/lib/session";
 import { checkAuthRateLimit } from "@/lib/rate-limit";
 import { sendPasswordResetEmail } from "@/lib/email";
@@ -21,22 +21,6 @@ import {
 } from "@/lib/definitions";
 
 const OTP_VALID_MINUTES = 10;
-
-// Used as the rate-limit key below, so this must actually be the
-// connecting client's IP, not something a client could set themselves —
-// otherwise sending a fresh spoofed value per request would get a fresh
-// rate-limit bucket every time. Verified against Vercel's own docs
-// (vercel.com/docs/headers/request-headers): "If you are trying to use
-// Vercel behind a proxy, we currently overwrite the X-Forwarded-For
-// header and do not forward external IPs" — it's always a single,
-// Vercel-observed value here, never a client-supplied one, so the direct
-// read below (no comma-list parsing needed) is safe on this deployment.
-// This assumption breaks only if the app is ever run somewhere other than
-// Vercel, or behind an additional untrusted proxy in front of Vercel.
-async function getClientIp() {
-  const h = await headers();
-  return h.get("x-forwarded-for") || h.get("x-real-ip") || "unknown";
-}
 
 const RATE_LIMIT_MESSAGE = "Too many attempts. Please wait a minute and try again.";
 

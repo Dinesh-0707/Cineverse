@@ -33,7 +33,7 @@ export default function GenreForm() {
         disabled={pending}
         className="rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-4 py-2 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)] disabled:opacity-60"
       >
-        {pending ? "Adding…" : "Add Genre"}
+        {pending ? "Adding…" : "Add"}
       </button>
     </form>
   );

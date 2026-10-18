@@ -66,6 +66,12 @@ export default function LoginPage() {
               Sign up now
             </Link>
           </p>
+          <p className="mt-4 text-sm text-muted">
+            On a TV?{" "}
+            <Link href="/tv" className="text-foreground hover:underline">
+              Sign in with your phone
+            </Link>
+          </p>
           <p className="mt-4 text-xs text-muted">
             Demo admin: admin@cineverse.com / admin1234
           </p>

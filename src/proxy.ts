@@ -9,10 +9,15 @@ import {
   resolveAdminRouting,
 } from "@/lib/admin-routing";
 
-const AUTH_ONLY_ROUTES = ["/plans"];
+// /activate (the phone side of TV pairing) needs a login but, unlike the
+// app itself, not an active subscription — approving a TV sign-in shouldn't
+// be blocked on plan status.
+const AUTH_ONLY_ROUTES = ["/plans", "/activate"];
 const SUBSCRIPTION_ROUTES = ["/profiles", "/account"];
 const PROFILE_REQUIRED_PREFIXES = ["/browse", "/watch", "/theatre"];
-const AUTH_PAGES = ["/login", "/signup"];
+// /tv is the signed-out device's pairing screen, so a device that's already
+// signed in has no reason to be there.
+const AUTH_PAGES = ["/login", "/signup", "/tv"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

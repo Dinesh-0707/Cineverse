@@ -23,6 +23,15 @@ enum TitleType {
   SERIES
 }
 
+// What kind of content this is in the admin's Content section — separate
+// from TitleType, which is about structure (single video vs. episodes).
+enum ContentCategory {
+  MOVIE
+  SHORT_FILM
+  CARTOON
+  AI_CLIP
+}
+
 enum TitleStatus {
   DRAFT
   PUBLISHED
@@ -54,6 +63,7 @@ model User {
   profiles           Profile[]
   notifications      Notification[]
   passwordResetTokens PasswordResetToken[]
+  deviceLogins        DeviceLogin[]
 }
 
 model PasswordResetToken {
@@ -66,6 +76,31 @@ model PasswordResetToken {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+enum DeviceLoginStatus {
+  PENDING
+  APPROVED
+  CONSUMED
+}
+
+// "Sign in on your phone" for TVs and other devices where typing a password
+// is painful: the TV gets a short userCode to show on screen plus a secret
+// poll token (stored only as a hash) it uses to wait for approval; a signed-
+// in phone enters the code to approve, after which the next poll from the
+// TV exchanges the token for a normal session cookie exactly once.
+model DeviceLogin {
+  id            String            @id @default(cuid())
+  userCode      String            @unique
+  pollTokenHash String            @unique
+  deviceLabel   String
+  status        DeviceLoginStatus @default(PENDING)
+  userId        String?
+  user          User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt     DateTime
+  createdAt     DateTime          @default(now())
+
+  @@index([expiresAt])
 }
 
 model Notification {
@@ -108,6 +143,7 @@ model Title {
   slug            String         @unique
   name            String
   type            TitleType      @default(MOVIE)
+  category        ContentCategory @default(MOVIE)
   status          TitleStatus    @default(PUBLISHED)
   releaseAt       DateTime       @default(now())
   description     String
@@ -125,6 +161,9 @@ model Title {
   drmConfig       Json?
   trailerUrl      String
   durationMinutes Int
+  // Languages the content is available in, as entered on the admin's
+  // Upload New screen (free text, e.g. "English", "Hindi").
+  languages       String[]       @default([])
   featured        Boolean        @default(false)
   theatreRelease  Boolean        @default(false)
   ratingAvg       Float          @default(0)

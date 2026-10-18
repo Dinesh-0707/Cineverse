@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/dal";
 import { adminPath } from "@/lib/admin-path";
 import { slugify } from "@/lib/utils";
+import { categoryByValue } from "@/lib/content-categories";
 import { logAdminAction } from "@/lib/audit";
 import { reportError, withErrorReporting } from "@/lib/monitoring";
 import {
@@ -21,6 +22,8 @@ import {
   CastFormState,
   CollectionFormSchema,
   CollectionFormState,
+  ContentFormSchema,
+  UploadNewFormSchema,
   EpisodeFormSchema,
   EpisodeFormState,
   GenreFormSchema,
@@ -79,6 +82,20 @@ async function uniqueSlug(base: string) {
   return `${slug}-${Date.now().toString(36)}`;
 }
 
+// "English, Hindi" or one name per line -> trimmed, de-duplicated list.
+function parseList(value: string) {
+  const seen = new Set<string>();
+  return value
+    .split(/[,\n]/)
+    .map((v) => v.trim())
+    .filter((v) => {
+      const key = v.toLowerCase();
+      if (!v || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
 function parseGenreIds(formData: FormData) {
   return formData.getAll("genreIds").map(String);
 }
@@ -87,6 +104,7 @@ function parseTitleFields(formData: FormData) {
   return {
     name: formData.get("name"),
     type: formData.get("type"),
+    category: formData.get("category") ?? undefined,
     status: formData.get("status") === "on" ? "PUBLISHED" : "DRAFT",
     releaseAt: formData.get("releaseAt") || new Date(),
     description: formData.get("description"),
@@ -269,6 +287,19 @@ export const deleteEpisode = withErrorReporting(
   }
 );
 
+// Genre names are unique, but the database check is case-sensitive, so
+// "action" would slip in next to "Action" — compare case-insensitively.
+async function genreNameTaken(name: string, exceptId?: string) {
+  const match = await prisma.genre.findFirst({
+    where: {
+      name: { equals: name, mode: "insensitive" },
+      ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
+    select: { id: true },
+  });
+  return !!match;
+}
+
 export const createGenre = withErrorReporting(
   "admin.genre.create",
   async function createGenre(
@@ -280,6 +311,10 @@ export const createGenre = withErrorReporting(
     const validatedFields = GenreFormSchema.safeParse({ name: formData.get("name") });
     if (!validatedFields.success) {
       return { errors: validatedFields.error.flatten().fieldErrors };
+    }
+
+    if (await genreNameTaken(validatedFields.data.name)) {
+      return { message: "A genre with that name already exists." };
     }
 
     try {
@@ -306,6 +341,14 @@ export const deleteGenre = withErrorReporting(
     const session = await requireAdmin();
     const genreId = formData.get("genreId");
     if (typeof genreId !== "string") throw new Error("Invalid genre.");
+
+    // Deleting would silently strip the genre from every title using it (the
+    // join rows cascade), so it's only allowed once nothing uses it. The
+    // Genres screen disables the button; this is the server-side guarantee.
+    const inUse = await prisma.titleGenre.count({ where: { genreId } });
+    if (inUse > 0) {
+      throw new Error("That genre is still used by titles. Remove it from them first.");
+    }
 
     const genre = await prisma.genre.delete({ where: { id: genreId } });
 
@@ -684,5 +727,246 @@ export const updateCollectionTitles = withErrorReporting(
 
     revalidatePath("/admin/collections");
     revalidatePath("/browse");
+  }
+);
+
+// Saves the Content detail screen (src/components/admin/ContentEditor.tsx):
+// the basics, info and genres, plus any of the three media assets that were
+// newly uploaded or reset. "Delete" on an asset can't leave the field empty
+// (every title needs a poster/video/trailer), so it resets to the same
+// placeholder a brand-new title would get.
+export const updateContent = withErrorReporting(
+  "admin.content.update",
+  async function updateContent(
+    titleId: string,
+    _state: TitleFormState,
+    formData: FormData
+  ): Promise<TitleFormState> {
+    const session = await requireAdmin();
+
+    const validatedFields = ContentFormSchema.safeParse({
+      name: formData.get("name"),
+      releaseYear: formData.get("releaseYear"),
+      durationMinutes: formData.get("durationMinutes"),
+      maturityRating: formData.get("maturityRating"),
+      description: formData.get("description"),
+      languages: formData.get("languages") ?? "",
+      genreIds: parseGenreIds(formData),
+    });
+    if (!validatedFields.success) {
+      return { errors: validatedFields.error.flatten().fieldErrors };
+    }
+
+    const existing = await prisma.title.findUnique({
+      where: { id: titleId },
+      select: { slug: true },
+    });
+    if (!existing) return { message: "That title no longer exists." };
+
+    const { uploads } = resolveMediaUploads(formData);
+    const reset = (flag: string) => formData.get(flag) === "1";
+    const posterUrl =
+      uploads.posterUrl ?? (reset("resetPoster") ? posterUrlFor(existing.slug) : undefined);
+    const videoUrl =
+      uploads.videoUrl ?? (reset("resetVideo") ? sampleVideoFor(existing.slug) : undefined);
+    const trailerUrl =
+      uploads.trailerUrl ?? (reset("resetTrailer") ? trailerVideoFor(existing.slug) : undefined);
+
+    const { genreIds, languages, ...data } = validatedFields.data;
+
+    await prisma.$transaction([
+      prisma.titleGenre.deleteMany({ where: { titleId } }),
+      prisma.title.update({
+        where: { id: titleId },
+        data: {
+          ...data,
+          languages: parseList(languages),
+          posterUrl,
+          videoUrl,
+          hlsManifestUrl: videoUrl,
+          trailerUrl,
+          genres: { create: genreIds.map((genreId) => ({ genreId })) },
+        },
+      }),
+    ]);
+
+    await logAdminAction(session, "title.update", `Updated "${data.name}" from Content`);
+
+    revalidatePath("/browse");
+    revalidatePath("/admin/contents", "layout");
+    return { message: "Saved." };
+  }
+);
+
+// The Upload New screen (src/components/admin/UploadNewForm.tsx). Fields the
+// wireframe doesn't have are defaulted: release year = this year, type =
+// single video, and published straight away — "Save and upload" means it
+// goes live. Cast is one name per line or comma-separated and credited as
+// Actors; roles and character names are managed from the title afterwards.
+export const createContent = withErrorReporting(
+  "admin.content.create",
+  async function createContent(
+    _state: TitleFormState,
+    formData: FormData
+  ): Promise<TitleFormState> {
+    const session = await requireAdmin();
+
+    const validatedFields = UploadNewFormSchema.safeParse({
+      category: formData.get("category") ?? undefined,
+      name: formData.get("name"),
+      cast: formData.get("cast") ?? "",
+      genreIds: parseGenreIds(formData),
+      durationMinutes: formData.get("durationMinutes"),
+      languages: formData.get("languages") ?? "",
+      maturityRating: formData.get("maturityRating"),
+      description: formData.get("description"),
+    });
+    if (!validatedFields.success) {
+      return { errors: validatedFields.error.flatten().fieldErrors };
+    }
+
+    const { category, cast, genreIds, languages, ...data } = validatedFields.data;
+    const castNames = parseList(cast).slice(0, 30);
+    if (castNames.some((n) => n.length > 80)) {
+      return { errors: { cast: ["Each cast name must be under 80 characters."] } };
+    }
+
+    const { uploads } = resolveMediaUploads(formData);
+    const slug = await uniqueSlug(data.name);
+    const now = new Date();
+
+    const title = await prisma.title.create({
+      data: {
+        ...data,
+        category,
+        slug,
+        languages: parseList(languages),
+        releaseYear: now.getFullYear(),
+        releaseAt: now,
+        status: "PUBLISHED",
+        posterUrl: uploads.posterUrl ?? posterUrlFor(slug),
+        backdropUrl: backdropUrlFor(slug),
+        videoUrl: uploads.videoUrl ?? sampleVideoFor(slug),
+        hlsManifestUrl: uploads.videoUrl ?? sampleVideoFor(slug),
+        trailerUrl: uploads.trailerUrl ?? trailerVideoFor(slug),
+        genres: { create: genreIds.map((genreId) => ({ genreId })) },
+      },
+    });
+
+    try {
+      for (const [order, personName] of castNames.entries()) {
+        let person = await prisma.person.findFirst({
+          where: { name: { equals: personName, mode: "insensitive" } },
+        });
+        if (!person) {
+          person = await prisma.person.create({
+            data: { name: personName, photoUrl: personPhotoUrlFor(personName) },
+          });
+        }
+        await prisma.titleCast.create({
+          data: { titleId: title.id, personId: person.id, role: "Actor", order },
+        });
+      }
+    } catch (err) {
+      // The title itself is saved; a cast hiccup shouldn't lose it. Cast can
+      // be fixed from the detail screen's "Manage cast" link.
+      reportError(err, { flow: "admin.content.create.cast", titleId: title.id });
+    }
+
+    await logAdminAction(
+      session,
+      "title.create",
+      `Uploaded ${categoryByValue(category)?.singular ?? "title"} "${title.name}"`
+    );
+
+    revalidatePath("/browse");
+    revalidatePath("/admin/contents", "layout");
+    redirect(await adminPath(`/contents/${categoryByValue(category)!.slug}/${title.id}`));
+  }
+);
+
+// Publish / unpublish from the Content detail screen. "Published" means
+// status PUBLISHED *and* a release date that has passed (browse, search and
+// direct links all check both), so publishing a title that still has a
+// future release date moves that date to now — "Publish" means live now.
+// Unpublishing only flips the status and leaves the release date alone.
+export const setContentStatus = withErrorReporting(
+  "admin.content.status",
+  async function setContentStatus(titleId: string, formData: FormData) {
+    const session = await requireAdmin();
+    const next = formData.get("status") === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
+
+    const title = await prisma.title.findUnique({
+      where: { id: titleId },
+      select: { name: true, releaseAt: true },
+    });
+    if (!title) throw new Error("That title no longer exists.");
+
+    const now = new Date();
+    await prisma.title.update({
+      where: { id: titleId },
+      data: {
+        status: next,
+        ...(next === "PUBLISHED" && title.releaseAt > now ? { releaseAt: now } : {}),
+      },
+    });
+
+    await logAdminAction(
+      session,
+      next === "PUBLISHED" ? "title.publish" : "title.unpublish",
+      `${next === "PUBLISHED" ? "Published" : "Unpublished"} "${title.name}"`
+    );
+
+    revalidatePath("/browse");
+    revalidatePath("/admin/contents", "layout");
+  }
+);
+
+export const renameGenre = withErrorReporting(
+  "admin.genre.rename",
+  async function renameGenre(
+    _state: GenreFormState,
+    formData: FormData
+  ): Promise<GenreFormState> {
+    const session = await requireAdmin();
+
+    const genreId = formData.get("genreId");
+    if (typeof genreId !== "string") return { message: "Invalid genre." };
+
+    const validatedFields = GenreFormSchema.safeParse({ name: formData.get("name") });
+    if (!validatedFields.success) {
+      return { errors: validatedFields.error.flatten().fieldErrors };
+    }
+    const { name } = validatedFields.data;
+
+    const existing = await prisma.genre.findUnique({
+      where: { id: genreId },
+      select: { name: true },
+    });
+    if (!existing) return { message: "That genre no longer exists." };
+    if (existing.name === name) return { message: "Genre renamed." };
+
+    if (await genreNameTaken(name, genreId)) {
+      return { message: "A genre with that name already exists." };
+    }
+
+    try {
+      await prisma.genre.update({ where: { id: genreId }, data: { name } });
+    } catch (err) {
+      if (isUniqueConstraintError(err)) {
+        return { message: "A genre with that name already exists." };
+      }
+      reportError(err, { flow: "admin.genre.rename" });
+      return { message: "Something went wrong renaming that genre. Please try again." };
+    }
+
+    await logAdminAction(session, "genre.rename", `Renamed genre "${existing.name}" to "${name}"`);
+
+    // Titles point at the genre by id, so every title already shows the new
+    // name; just refresh the pages that display it.
+    revalidatePath("/admin/genres");
+    revalidatePath("/browse");
+    revalidatePath("/admin/contents", "layout");
+    return { message: "Genre renamed." };
   }
 );

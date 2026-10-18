@@ -80,6 +80,7 @@ export const ProfileFormSchema = z.object({
 export const TitleFormSchema = z.object({
   name: z.string().min(1, "Title name is required.").trim(),
   type: z.enum(["MOVIE", "SERIES"]),
+  category: z.enum(["MOVIE", "SHORT_FILM", "CARTOON", "AI_CLIP"]).default("MOVIE"),
   status: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
   releaseAt: z.coerce.date(),
   description: z.string().min(1, "Description is required.").trim(),
@@ -97,6 +98,32 @@ export type TitleFormState =
       message?: string;
     }
   | undefined;
+
+// The Content detail screen edits only these fields (plus its three media
+// assets), so it has its own schema instead of reusing the full title form's.
+export const ContentFormSchema = z.object({
+  name: z.string().min(1, "Title is required.").trim(),
+  releaseYear: z.coerce.number().int().min(1900).max(2100),
+  durationMinutes: z.coerce.number().int().min(1, "Duration must be at least 1 minute."),
+  maturityRating: z.string().min(1, "Rating is required.").trim(),
+  description: z.string().min(1, "Info is required.").trim(),
+  languages: z.string().trim().max(200, "Keep languages under 200 characters.").default(""),
+  genreIds: z.array(z.string()).min(1, "Select at least one genre."),
+});
+
+// The Upload New screen: just the fields on the wireframe. Everything a
+// title also needs (release year, type, publish state) gets a sensible
+// default in createContent.
+export const UploadNewFormSchema = z.object({
+  category: z.enum(["MOVIE", "SHORT_FILM", "CARTOON", "AI_CLIP"]),
+  name: z.string().min(1, "Title is required.").trim(),
+  cast: z.string().trim().max(1000, "Keep the cast list under 1000 characters.").default(""),
+  genreIds: z.array(z.string()).min(1, "Select at least one genre."),
+  durationMinutes: z.coerce.number().int().min(1, "Duration must be at least 1 minute."),
+  languages: z.string().trim().max(200, "Keep languages under 200 characters.").default(""),
+  maturityRating: z.string().min(1, "Rating is required.").trim(),
+  description: z.string().min(1, "The one-line story is required.").trim(),
+});
 
 export const GenreFormSchema = z.object({
   name: z.string().min(1, "Genre name is required.").max(30).trim(),

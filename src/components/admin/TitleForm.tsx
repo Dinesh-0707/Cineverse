@@ -2,12 +2,14 @@
 
 import { useActionState, useState } from "react";
 import type { TitleFormState } from "@/lib/definitions";
+import { CONTENT_CATEGORIES, type ContentCategoryValue } from "@/lib/content-categories";
 
 type Genre = { id: string; name: string };
 
 type InitialValues = {
   name: string;
   type: "MOVIE" | "SERIES";
+  category: ContentCategoryValue;
   status: "DRAFT" | "PUBLISHED";
   releaseAt: Date;
   description: string;
@@ -52,6 +54,20 @@ export default function TitleForm({
     <form action={formAction} className="mt-6 flex max-w-2xl flex-col gap-5">
       <Field label="Name" error={state?.errors?.name}>
         <input name="name" defaultValue={initialValues?.name} className={inputClass} />
+      </Field>
+
+      <Field label="Category" error={state?.errors?.category}>
+        <select
+          name="category"
+          defaultValue={initialValues?.category ?? "MOVIE"}
+          className={inputClass}
+        >
+          {CONTENT_CATEGORIES.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.plural}
+            </option>
+          ))}
+        </select>
       </Field>
 
       <Field label="Type" error={state?.errors?.type}>

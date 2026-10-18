@@ -39,6 +39,7 @@ export default async function EditTitlePage({
         initialValues={{
           name: title.name,
           type: title.type,
+          category: title.category,
           status: title.status,
           releaseAt: title.releaseAt,
           description: title.description,
