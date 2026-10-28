@@ -973,3 +973,26 @@ export const renameGenre = withErrorReporting(
     return { message: "Genre renamed." };
   }
 );
+
+// Permanent. Viewing history, ratings, list entries and episodes go with the
+// title (they cascade), so the detail screen asks twice as loudly as it does
+// for Unpublish, which is the reversible way to hide something.
+export const deleteContent = withErrorReporting(
+  "admin.content.delete",
+  async function deleteContent(titleId: string) {
+    const session = await requireAdmin();
+
+    const title = await prisma.title.findUnique({
+      where: { id: titleId },
+      select: { name: true, category: true },
+    });
+    if (!title) throw new Error("That title no longer exists.");
+
+    await prisma.title.delete({ where: { id: titleId } });
+    await logAdminAction(session, "title.delete", `Deleted "${title.name}"`);
+
+    revalidatePath("/browse");
+    revalidatePath("/admin/contents", "layout");
+    redirect(`${await adminPath("/contents")}/${categoryByValue(title.category)?.slug ?? ""}`);
+  }
+);

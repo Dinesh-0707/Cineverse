@@ -3,12 +3,15 @@ import { adminPath } from "@/lib/admin-path";
 import AdminNavLink from "@/components/admin/AdminNavLink";
 
 export default async function AdminSidebar() {
-  const [contentsHref, uploadHref, analyticsHref, genresHref, usersHref] = await Promise.all([
+  const [contentsHref, uploadHref, analyticsHref, genresHref, usersHref, promosHref, collectionsHref, auditHref] = await Promise.all([
     adminPath("/contents"),
     adminPath("/upload"),
     adminPath("/analytics"),
     adminPath("/genres"),
     adminPath("/users"),
+    adminPath("/promos"),
+    adminPath("/collections"),
+    adminPath("/audit"),
   ]);
 
   return (
@@ -24,6 +27,9 @@ export default async function AdminSidebar() {
         <AdminNavLink href={analyticsHref} label="Analytics" />
         <AdminNavLink href={genresHref} label="Genres" />
         <AdminNavLink href={usersHref} label="Users" />
+        <AdminNavLink href={promosHref} label="Promo codes" />
+        <AdminNavLink href={collectionsHref} label="Collections" />
+        <AdminNavLink href={auditHref} label="Audit log" />
       </nav>
     </aside>
   );

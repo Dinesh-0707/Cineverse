@@ -6,7 +6,7 @@ import { categoryBySlug } from "@/lib/content-categories";
 import ContentEditor from "@/components/admin/ContentEditor";
 import ConfirmForm from "@/components/admin/ConfirmForm";
 import StatusBadge from "@/components/admin/StatusBadge";
-import { setContentStatus } from "@/app/actions/admin";
+import { deleteContent, setContentStatus } from "@/app/actions/admin";
 
 export default async function ContentDetailPage({
   params,
@@ -102,6 +102,22 @@ export default async function ContentDetailPage({
           trailerUrl: title.trailerUrl,
         }}
       />
+
+      <div className="mt-10 border-t border-[var(--admin-border)] pt-6">
+        <p className="text-sm font-medium">Delete {category.singular}</p>
+        <p className="mt-1 text-xs text-[var(--admin-text-secondary)]">
+          Permanent: removes it along with its ratings, viewing history and list entries. To just hide
+          it, use Unpublish.
+        </p>
+        <div className="mt-3">
+          <ConfirmForm
+            action={deleteContent.bind(null, title.id)}
+            buttonLabel={`Delete ${category.singular}`}
+            buttonClassName={buttonClass}
+            confirmMessage={`Permanently delete "${title.name}"? This can't be undone.`}
+          />
+        </div>
+      </div>
     </div>
   );
 }

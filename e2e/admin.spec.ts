@@ -6,14 +6,14 @@ test("admin can reach the titles backoffice and see the catalog", async ({ page 
   await expect(page.getByText("Crimson Horizon")).toBeVisible();
 });
 
-test("the admin sidebar offers only Access contents, Upload New, Analytics, Genres and Users", async ({ page }) => {
+test("the admin sidebar offers only Access contents, Upload New, Analytics, Genres, Users, Promo codes, Collections and Audit log", async ({ page }) => {
   // /admin itself lands on the first option.
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/contents$/);
 
   const nav = page.getByRole("navigation");
-  await expect(nav.getByRole("link")).toHaveText(["Access contents", "Upload New", "Analytics", "Genres", "Users"]);
-  for (const gone of ["Dashboard", "Titles", "Collections", "Promo Codes", "Audit Log"]) {
+  await expect(nav.getByRole("link")).toHaveText(["Access contents", "Upload New", "Analytics", "Genres", "Users", "Promo codes", "Collections", "Audit log"]);
+  for (const gone of ["Dashboard", "Titles"]) {
     await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
   }
 });
@@ -101,6 +101,7 @@ test("Publish and Unpublish: a throwaway title goes off and on for viewers", asy
   };
 
   let titleId = "";
+  let deleted = false;
   try {
     await page.goto("/admin/upload");
     await page.locator('input[name="name"]').fill(name);
@@ -124,8 +125,14 @@ test("Publish and Unpublish: a throwaway title goes off and on for viewers", asy
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByText("Published", { exact: true })).toBeVisible();
     expect(await viewerSeesIt()).toBe(true);
+
+    // Delete is permanent and lands back on the list.
+    await page.getByRole("button", { name: "Delete Movie" }).click();
+    await page.waitForURL(/\/admin\/contents\/movies$/);
+    deleted = true;
+    expect(await viewerSeesIt()).toBe(false);
   } finally {
-    if (titleId) {
+    if (titleId && !deleted) {
       await page.goto(`/admin/titles/${titleId}/edit`);
       await page.getByRole("button", { name: "Delete Title" }).click();
       // Deleting doesn't redirect — the edit page just re-renders as not found.

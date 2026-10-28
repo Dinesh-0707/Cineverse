@@ -1,33 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cineverse
 
-## Getting Started
+A streaming (OTT) web app: profiles, catalogue with movies, short films, cartoons and AI clips, watchlist, ratings, theatre screenings with tickets, TV sign-in by phone pairing, and an admin backoffice.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router) · React 19 · Tailwind 4 · Prisma 7 + Neon Postgres · Vercel (hosting, Blob uploads) · Upstash (rate limiting) · Resend (email) · Sentry (errors) · Playwright (tests).
+
+## Run it locally
 
 ```bash
+cp .env.example .env        # fill DATABASE_URL and SESSION_SECRET at minimum
+npm install
+npm run db:push             # create tables
+npm run db:seed             # demo catalogue + demo accounts (LOCAL/TEST DATABASES ONLY)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Run the tests with `npm run test:e2e` (they sign in as the seeded demo accounts, so they need a seeded database; the login endpoint is rate-limited to 5 attempts a minute, so repeated runs may need a short pause).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx vercel deploy --prod --yes
+```
 
-## Learn More
+Set every variable from `.env.example` in Vercel → Settings → Environment Variables.
 
-To learn more about Next.js, take a look at the following resources:
+## Before you take real customers
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **Use a separate database for development and tests.** The seed creates public logins (`admin@cineverse.com / admin1234`, `demo@cineverse.com / demo1234`). Never seed or run tests against the production database.
+2. **Replace the seeded admin** on production:
+   ```bash
+   ADMIN_EMAIL=you@yourdomain.com ADMIN_PASSWORD='a long passphrase' DEMOTE_SEEDED_ADMIN=true \
+     npx tsx scripts/secure-admin.ts
+   ```
+3. Remove the seeded demo viewer (`demo@cineverse.com`) from production in Admin → Users.
+4. Real payments are not built: the plans page is a demo checkout that charges nothing.
+5. Video playback uses file URLs / HLS manifests you upload; there is no transcoding pipeline.
+6. Set `RESEND_API_KEY` (password-reset email) and the Upstash variables (rate limiting fails open without them).
 
 ## Domain Setup
 

@@ -91,22 +91,22 @@ test("admin force-logout invalidates the target user's session", async ({ page, 
   await adminPage.getByRole("button", { name: "Sign In" }).click();
   await adminPage.waitForURL(/\/profiles|\/browse/);
 
-  await adminPage.goto("/admin/users");
-  const row = adminPage.locator("tr", { hasText: email });
-  await expect(row).toBeVisible();
+  await adminPage.goto(`/admin/users?q=${encodeURIComponent(email)}`);
+  await adminPage.getByRole("link", { name: "Open" }).click();
+  await expect(adminPage.getByRole("heading", { name: "Force Logout Test" })).toBeVisible();
 
   // Force Logout is confirm()-gated (see ConfirmForm) — Playwright
   // auto-dismisses native dialogs unless a handler is registered, which
   // would silently cancel the submission and hang this test.
   adminPage.on("dialog", (dialog) => dialog.accept());
 
-  // The row's own text doesn't change after this mutation, so wait for the
+  // The page's own text doesn't change after this mutation, so wait for the
   // actual round-trip instead of an assertion that would pass either way.
   await Promise.all([
     adminPage.waitForResponse(
       (res) => res.url().includes("/admin/users") && res.request().method() === "POST"
     ),
-    row.getByRole("button", { name: "Force Logout" }).click(),
+    adminPage.getByRole("button", { name: "Force logout everywhere" }).click(),
   ]);
   await adminContext.close();
 

@@ -72,9 +72,6 @@ export default function LoginPage() {
               Sign in with your phone
             </Link>
           </p>
-          <p className="mt-4 text-xs text-muted">
-            Demo admin: admin@cineverse.com / admin1234
-          </p>
         </div>
       </div>
     </div>
