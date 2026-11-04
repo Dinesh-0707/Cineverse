@@ -2,8 +2,12 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { adminPath } from "@/lib/admin-path";
 import { CONTENT_CATEGORIES } from "@/lib/content-categories";
+import { requireAdmin } from "@/lib/dal";
 
 export default async function AccessContentsPage() {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const [counts, base] = await Promise.all([
     prisma.title.groupBy({ by: ["category"], _count: { _all: true } }),
     adminPath("/contents"),

@@ -1,4 +1,5 @@
 import { updateCollectionTitles } from "@/app/actions/admin";
+import SubmitButton from "@/components/SubmitButton";
 
 type Title = { id: string; name: string };
 
@@ -33,12 +34,12 @@ export default function CollectionTitlesForm({
         ))}
       </div>
 
-      <button
-        type="submit"
+      <SubmitButton
+        pendingLabel="Saving…"
         className="mt-6 rounded-[var(--admin-radius)] bg-[var(--admin-accent)] px-5 py-2 text-sm font-medium text-[var(--admin-accent-text)] hover:bg-[var(--admin-accent-hover)]"
       >
         Save Titles
-      </button>
+      </SubmitButton>
     </form>
   );
 }

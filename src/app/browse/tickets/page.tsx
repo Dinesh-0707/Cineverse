@@ -3,10 +3,12 @@ import Link from "next/link";
 import { getCurrentProfile, getCurrentUser } from "@/lib/dal";
 import { getMyTickets } from "@/lib/tickets";
 import Navbar from "@/components/Navbar";
+import { redirect } from "next/navigation";
 
 export default async function MyTicketsPage() {
   const user = await getCurrentUser();
   const profile = await getCurrentProfile();
+  if (profile.isKids) redirect("/browse");
   const tickets = await getMyTickets(profile.id);
   // eslint-disable-next-line react-hooks/purity -- Server Component: renders once per request, not a reactive client render
   const now = Date.now();

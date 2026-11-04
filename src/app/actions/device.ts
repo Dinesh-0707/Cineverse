@@ -7,6 +7,7 @@ import { verifySession } from "@/lib/dal";
 import { checkAuthRateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { withErrorReporting } from "@/lib/monitoring";
+import { getActiveProfileIsKids } from "@/lib/kids";
 import {
   DEVICE_CODE_TTL_MS,
   deviceLabelFromUserAgent,
@@ -73,6 +74,8 @@ export type DeviceActivateState =
 // without approving anything yet.
 async function checkDeviceCode(formData: FormData): Promise<DeviceActivateState> {
   const session = await verifySession();
+  // Linking a TV signs it into the whole account: not for a Kids profile.
+  if (await getActiveProfileIsKids()) return { step: "enter", error: "Ask a grown-up to link a TV." };
   const { success } = await checkAuthRateLimit(`device-check:${session.userId}`);
   if (!success) return { step: "enter", error: RATE_LIMIT_MESSAGE };
 
@@ -94,6 +97,8 @@ async function checkDeviceCode(formData: FormData): Promise<DeviceActivateState>
 // since anyone can show a victim a code of their own and ask them to type it.
 async function approveDeviceLogin(formData: FormData): Promise<DeviceActivateState> {
   const session = await verifySession();
+  // Linking a TV signs it into the whole account: not for a Kids profile.
+  if (await getActiveProfileIsKids()) return { step: "enter", error: "Ask a grown-up to link a TV." };
   const { success } = await checkAuthRateLimit(`device-approve:${session.userId}`);
   if (!success) return { step: "enter", error: RATE_LIMIT_MESSAGE };
 

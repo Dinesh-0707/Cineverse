@@ -12,7 +12,7 @@ export default async function PersonPage({
   const user = await getCurrentUser();
   const profile = await getCurrentProfile();
 
-  const result = await getPersonWithCredits(id);
+  const result = await getPersonWithCredits(id, { kidsOnly: profile.isKids });
   if (!result) notFound();
   const { person, titles } = result;
 

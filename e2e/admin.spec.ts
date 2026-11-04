@@ -6,13 +6,13 @@ test("admin can reach the titles backoffice and see the catalog", async ({ page 
   await expect(page.getByText("Crimson Horizon")).toBeVisible();
 });
 
-test("the admin sidebar offers only Access contents, Upload New, Analytics, Genres, Users, Promo codes, Collections and Audit log", async ({ page }) => {
+test("the admin sidebar offers only Access contents, Upload New, Analytics, Genres, Users, Promo codes, Collections, Audit log and Security", async ({ page }) => {
   // /admin itself lands on the first option.
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/contents$/);
 
   const nav = page.getByRole("navigation");
-  await expect(nav.getByRole("link")).toHaveText(["Access contents", "Upload New", "Analytics", "Genres", "Users", "Promo codes", "Collections", "Audit log"]);
+  await expect(nav.getByRole("link")).toHaveText(["Access contents", "Upload New", "Analytics", "Genres", "Users", "Promo codes", "Collections", "Audit log", "Security"]);
   for (const gone of ["Dashboard", "Titles"]) {
     await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
   }
@@ -97,7 +97,12 @@ test("Publish and Unpublish: a throwaway title goes off and on for viewers", asy
   const viewer = await viewerContext.newPage();
   const viewerSeesIt = async () => {
     await viewer.goto(`/title/${slug}`);
-    return !(await viewer.getByRole("heading", { name: "This page could not be found." }).isVisible());
+    // The page streams in behind a loading screen: wait until it has settled
+    // into either the title or the 404, rather than checking once.
+    const missing = viewer.getByRole("heading", { name: "This page could not be found." });
+    const present = viewer.getByRole("heading", { name });
+    await missing.or(present).first().waitFor();
+    return present.isVisible();
   };
 
   let titleId = "";
@@ -208,4 +213,42 @@ test("Users: search, status filter and the user detail actions", async ({ page }
   await page.getByRole("link", { name: "Open" }).first().click();
   await expect(page.getByRole("button", { name: "Force logout everywhere" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Suspend account|Make admin|Remove admin/ })).toHaveCount(0);
+});
+
+test("a failed admin action explains itself inline instead of crashing the page", async ({ page, context }) => {
+  page.on("dialog", (d) => d.accept());
+  const name = `E2E Stale ${Date.now().toString(36)}`;
+  const row = (p: typeof page) => p.getByRole("listitem").filter({ hasText: name });
+
+  await page.goto("/admin/genres");
+  await page.getByPlaceholder("New genre name").fill(name);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(row(page)).toContainText("0 titles");
+
+  // The same genre gets deleted from a second tab, so this page is now stale.
+  const other = await context.newPage();
+  other.on("dialog", (d) => d.accept());
+  await other.goto("/admin/genres");
+  await row(other).getByRole("button", { name: "Delete" }).click();
+  await expect(row(other)).toHaveCount(0);
+  await other.close();
+
+  await row(page).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "refresh and try again" })).toBeVisible();
+  // The page is still there, not replaced by the error screen.
+  await expect(page.getByRole("heading", { name: "Genres" })).toBeVisible();
+});
+
+test("a missing page shows the friendly 404 with a way back", async ({ page }) => {
+  await page.goto("/admin/contents/movies/does-not-exist");
+  await expect(page.getByRole("heading", { name: "This page could not be found." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to Access contents" })).toBeVisible();
+});
+
+test("the error-tracking check is admin-only and reports whether Sentry is connected", async ({ request }) => {
+  const res = await request.get("/api/admin/sentry-test");
+  expect(res.ok()).toBe(true);
+  const body = await res.json();
+  expect(typeof body.enabled).toBe("boolean");
+  expect(body).toHaveProperty("environment");
 });

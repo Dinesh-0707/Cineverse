@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import bcrypt from "bcryptjs";
+import { hashCode } from "../src/lib/field-crypto";
 import { findUserIdByEmail, setLatestResetTokenHash } from "./db";
 
 // Fresh, unauthenticated context for every test in this file — unlike most
@@ -52,7 +52,7 @@ test("an old session is rejected after the user resets their password", async ({
   // overwrite its hash with one this test knows, so the actual
   // resetPassword server action can be exercised end to end.
   const otp = "123456";
-  const otpHash = await bcrypt.hash(otp, 10);
+  const otpHash = hashCode(otp, "reset-code");
   const userId = await findUserIdByEmail(email);
   await setLatestResetTokenHash(userId, otpHash);
 

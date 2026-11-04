@@ -4,8 +4,12 @@ import { deleteCollection } from "@/app/actions/admin";
 import { adminPath } from "@/lib/admin-path";
 import CollectionForm from "@/components/admin/CollectionForm";
 import ConfirmForm from "@/components/admin/ConfirmForm";
+import { requireAdmin } from "@/lib/dal";
 
 export default async function AdminCollectionsPage() {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const [collections, collectionsBase] = await Promise.all([
     prisma.collection.findMany({
       orderBy: { order: "asc" },

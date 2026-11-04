@@ -1,10 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { seatLabels } from "@/lib/seats";
 
 export const TICKET_PRICE = 9.99;
 export const TICKET_VALID_HOURS = 48;
-
-const SEATS_PER_ROW = 10;
 
 export function isTheatreUltraPlan(subscriptionPlan: string | null) {
   return !!subscriptionPlan && subscriptionPlan.startsWith("Theatre Ultra");
@@ -43,21 +42,6 @@ export async function getUpcomingShowtimes(titleId: string) {
     totalSeats: s.totalSeats,
     seatsTaken: s._count.tickets,
   }));
-}
-
-function seatLabels(totalSeats: number) {
-  const labels: string[] = [];
-  const rows = Math.ceil(totalSeats / SEATS_PER_ROW);
-  let remaining = totalSeats;
-  for (let r = 0; r < rows; r++) {
-    const rowLetter = String.fromCharCode(65 + r);
-    const seatsInRow = Math.min(SEATS_PER_ROW, remaining);
-    for (let n = 1; n <= seatsInRow; n++) {
-      labels.push(`${rowLetter}${n}`);
-    }
-    remaining -= seatsInRow;
-  }
-  return labels;
 }
 
 export async function getSeatMap(showtimeId: string) {

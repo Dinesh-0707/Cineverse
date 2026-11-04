@@ -64,6 +64,24 @@ model User {
   notifications      Notification[]
   passwordResetTokens PasswordResetToken[]
   deviceLogins        DeviceLogin[]
+  // Optional authenticator-app (TOTP) second factor. The secret is stored
+  // encrypted; twoFactorEnabledAt stays null until the user proves they can
+  // generate a code. twoFactorLastStep blocks replaying a code already used.
+  twoFactorSecret     String?
+  twoFactorEnabledAt  DateTime?
+  twoFactorLastStep   Int?
+  twoFactorBackupCodes TwoFactorBackupCode[]
+}
+
+model TwoFactorBackupCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model PasswordResetToken {
@@ -73,6 +91,8 @@ model PasswordResetToken {
   otpHash   String
   expiresAt DateTime
   used      Boolean  @default(false)
+  // Wrong guesses allowed before the code is burned (see resetPassword).
+  attempts  Int      @default(0)
   createdAt DateTime @default(now())
 
   @@index([userId])

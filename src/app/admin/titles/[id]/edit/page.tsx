@@ -6,10 +6,14 @@ import EpisodeManager from "@/components/admin/EpisodeManager";
 import ShowtimeManager from "@/components/admin/ShowtimeManager";
 import CastManager from "@/components/admin/CastManager";
 import DeleteTitleButton from "@/components/admin/DeleteTitleButton";
+import { requireAdmin } from "@/lib/dal";
 
 export default async function EditTitlePage({
   params,
 }: PageProps<"/admin/titles/[id]/edit">) {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const { id } = await params;
 
   const [title, genres] = await Promise.all([

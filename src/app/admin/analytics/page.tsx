@@ -5,6 +5,7 @@ import { CONTENT_CATEGORIES } from "@/lib/content-categories";
 import { RANGE_PRESETS, parseAnalyticsFilters, type ResolvedFilters } from "@/lib/analytics-filters";
 import { getAdminAnalytics, type Kpi } from "@/lib/admin-analytics";
 import ViewsChart from "@/components/admin/ViewsChart";
+import { requireAdmin } from "@/lib/dal";
 
 const nf = (n: number) => n.toLocaleString("en-US");
 const hours = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
@@ -67,6 +68,9 @@ function exportQuery(f: ResolvedFilters, kind: string) {
 }
 
 export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/analytics">) {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const filters = parseAnalyticsFilters(await searchParams);
   const [data, genres, analyticsBase] = await Promise.all([
     getAdminAnalytics(filters),

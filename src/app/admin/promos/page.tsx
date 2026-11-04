@@ -3,8 +3,12 @@ import { deletePromoCode, togglePromoActive } from "@/app/actions/admin";
 import PromoCodeForm from "@/components/admin/PromoCodeForm";
 import StatusBadge from "@/components/admin/StatusBadge";
 import ConfirmForm from "@/components/admin/ConfirmForm";
+import { requireAdmin } from "@/lib/dal";
 
 export default async function AdminPromosPage() {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const promos = await prisma.promoCode.findMany({ orderBy: { createdAt: "desc" } });
 
   return (

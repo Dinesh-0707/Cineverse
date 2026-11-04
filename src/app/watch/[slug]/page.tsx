@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { isKidsSafeTitle } from "@/lib/kids";
 import { getCurrentProfile, getCurrentUser } from "@/lib/dal";
 import { getTitleBySlug, getWatchProgress, isVisibleToViewer } from "@/lib/catalog";
 import { recordView } from "@/lib/analytics";
@@ -18,6 +19,8 @@ export default async function WatchPage({
   const title = await getTitleBySlug(slug);
   if (!title) notFound();
   if (!isVisibleToViewer(title) && user.role !== "ADMIN") notFound();
+  // Same rule as the title page: a Kids profile can't play anything outside Kids.
+  if (profile.isKids && !isKidsSafeTitle(title)) notFound();
 
   let showtime: { id: string; startsAtMs: number; durationMinutes: number } | undefined;
   if (title.theatreRelease) {

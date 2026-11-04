@@ -1,8 +1,10 @@
+import "server-only";
 import { neonConfig } from "@neondatabase/serverless";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaPg } from "@prisma/adapter-pg";
 import ws from "ws";
 import { PrismaClient } from "@/generated/prisma/client";
+import { withVerifiedTls } from "@/lib/database-url";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -22,9 +24,12 @@ const globalForPrisma = globalThis as unknown as {
 const adapter = process.env.VERCEL
   ? (() => {
       neonConfig.webSocketConstructor = ws;
+      // Left exactly as configured: this driver talks over wss:// and is
+      // verified separately, and changing it can't be tested outside Vercel.
       return new PrismaNeon({ connectionString: process.env.DATABASE_URL! });
     })()
-  : new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+  : // Plain TCP Postgres: make the certificate check explicit (see database-url.ts).
+    new PrismaPg({ connectionString: withVerifiedTls(process.env.DATABASE_URL!) });
 
 export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
 

@@ -1,7 +1,7 @@
 import "dotenv/config";
-import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { hashPassword } from "../src/lib/passwords";
 
 // One-time launch step: the seed data ships a public admin login
 // (admin@cineverse.com / admin1234). This creates (or updates) YOUR real admin
@@ -24,7 +24,7 @@ const prisma = new PrismaClient({
 });
 
 async function main() {
-  const passwordHash = await bcrypt.hash(password!, 12);
+  const passwordHash = await hashPassword(password!);
   const user = await prisma.user.upsert({
     where: { email: email! },
     update: { passwordHash, role: "ADMIN", sessionVersion: { increment: 1 } },

@@ -3,6 +3,8 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getSession, getProfileId } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
+import { isAdminTwoFactorRequired } from "@/lib/two-factor";
+import { isSessionRevoked } from "@/lib/session-revocation";
 
 export const verifySession = cache(async () => {
   const session = await getSession();
@@ -10,9 +12,14 @@ export const verifySession = cache(async () => {
     redirect("/login");
   }
 
+  // Signed out earlier (the cookie was copied before then): refuse it.
+  if (session.jti && (await isSessionRevoked(session.jti))) {
+    redirect("/session-error");
+  }
+
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { sessionVersion: true },
+    select: { sessionVersion: true, role: true, subscriptionStatus: true, twoFactorEnabledAt: true },
   });
 
   // A missing user (deleted) or a sessionVersion that no longer matches the
@@ -27,7 +34,15 @@ export const verifySession = cache(async () => {
     redirect("/session-error");
   }
 
-  return session;
+  // The cookie's role and subscription status were true when it was issued.
+  // Trust the database instead, so a demoted admin or a suspended account
+  // loses access immediately rather than when the cookie finally expires.
+  return {
+    ...session,
+    role: user.role,
+    subscriptionStatus: user.subscriptionStatus,
+    twoFactorEnabled: !!user.twoFactorEnabledAt,
+  };
 });
 
 export const getCurrentUser = cache(async () => {
@@ -64,10 +79,23 @@ export const getCurrentProfile = cache(async () => {
   return profile;
 });
 
-export async function requireAdmin() {
+// Admin, but without insisting on 2FA: used only by the layout and the
+// Security page itself, so an admin who still has to enrol can reach the page
+// that lets them do it.
+export async function requireAdminAllowingSetup() {
   const session = await verifySession();
   if (session.role !== "ADMIN") {
     redirect("/browse");
+  }
+  return session;
+}
+
+// Every admin page, action and API route. When ADMIN_2FA_REQUIRED=true an
+// admin without 2FA is sent to set it up instead of getting any access.
+export async function requireAdmin() {
+  const session = await requireAdminAllowingSetup();
+  if (isAdminTwoFactorRequired() && !session.twoFactorEnabled) {
+    redirect("/admin/security");
   }
   return session;
 }

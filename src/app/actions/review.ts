@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { getCurrentProfile } from "@/lib/dal";
+import { getCurrentProfile, verifySession } from "@/lib/dal";
+import { getAccessibleTitle } from "@/lib/access";
 import { ReviewFormSchema, ReviewFormState } from "@/lib/definitions";
 
 export async function submitReview(
@@ -12,6 +13,13 @@ export async function submitReview(
   formData: FormData
 ): Promise<ReviewFormState> {
   const profile = await getCurrentProfile();
+  const session = await verifySession();
+
+  // Kids profiles have no free-text input, and the title must be one this
+  // profile can see (the id is client-supplied).
+  if (profile.isKids) return { message: "Reviews aren't available on Kids profiles." };
+  const title = await getAccessibleTitle(profile, titleId, { isAdmin: session.role === "ADMIN" });
+  if (!title) return { message: "That title isn't available." };
 
   const validatedFields = ReviewFormSchema.safeParse({
     rating: formData.get("rating"),

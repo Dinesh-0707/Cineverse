@@ -6,28 +6,36 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentProfile, verifySession } from "@/lib/dal";
 import { TICKET_PRICE, TICKET_VALID_HOURS } from "@/lib/tickets";
+import { isValidSeatLabel } from "@/lib/seats";
+import { isVisibleToViewer } from "@/lib/catalog";
 import { createNotification } from "@/lib/notifications";
 import { reportError, withErrorReporting } from "@/lib/monitoring";
 
 export async function bookShowtimeTicket(formData: FormData) {
   const profile = await getCurrentProfile();
+  // Tickets are a purchase: not available to a Kids profile.
+  if (profile.isKids) redirect("/browse");
   const showtimeId = formData.get("showtimeId");
   const seatLabel = formData.get("seatLabel");
-  const slug = formData.get("slug");
 
-  if (
-    typeof showtimeId !== "string" ||
-    typeof seatLabel !== "string" ||
-    typeof slug !== "string"
-  ) {
+  if (typeof showtimeId !== "string" || typeof seatLabel !== "string") {
     throw new Error("Invalid booking request.");
   }
 
   const showtime = await prisma.showtime.findUnique({
     where: { id: showtimeId },
-    include: { title: { select: { name: true } } },
+    include: { title: { select: { name: true, slug: true, theatreRelease: true, status: true, releaseAt: true } } },
   });
   if (!showtime) throw new Error("Showtime not found.");
+  // Everything below comes from the database, not the form: the page address we
+  // send people back to, whether the title is really on sale, and the seat.
+  const slug = showtime.title.slug;
+  if (!showtime.title.theatreRelease || !isVisibleToViewer(showtime.title)) {
+    throw new Error("Showtime not found.");
+  }
+  if (!isValidSeatLabel(showtime.totalSeats, seatLabel)) {
+    redirect(`/theatre/${slug}/tickets?error=booking-failed`);
+  }
 
   const validFrom = showtime.startsAt;
   const validUntil = new Date(validFrom.getTime() + TICKET_VALID_HOURS * 60 * 60 * 1000);
@@ -74,28 +82,38 @@ export const buyInstantTicket = withErrorReporting(
   "theatre.buyInstantTicket",
   async function buyInstantTicket(formData: FormData) {
   const profile = await getCurrentProfile();
+  if (profile.isKids) redirect("/browse");
   const titleId = formData.get("titleId");
-  const slug = formData.get("slug");
 
-  if (typeof titleId !== "string" || typeof slug !== "string") {
+  if (typeof titleId !== "string") {
     throw new Error("Invalid ticket request.");
   }
+
+  // The id is a hidden form field, so anyone can change it: only a live
+  // Theatre title can be bought, and the page we return to comes from the
+  // database rather than from the form.
+  const found = await prisma.title.findUnique({
+    where: { id: titleId },
+    select: { id: true, slug: true, name: true, theatreRelease: true, status: true, releaseAt: true },
+  });
+  if (!found || !found.theatreRelease || !isVisibleToViewer(found)) {
+    throw new Error("Invalid ticket request.");
+  }
+  const slug = found.slug;
 
   const validFrom = new Date();
   const validUntil = new Date(validFrom.getTime() + TICKET_VALID_HOURS * 60 * 60 * 1000);
 
-  const [, title] = await Promise.all([
-    prisma.ticket.create({
-      data: {
-        profileId: profile.id,
-        titleId,
-        price: TICKET_PRICE,
-        validFrom,
-        validUntil,
-      },
-    }),
-    prisma.title.findUnique({ where: { id: titleId }, select: { name: true } }),
-  ]);
+  await prisma.ticket.create({
+    data: {
+      profileId: profile.id,
+      titleId: found.id,
+      price: TICKET_PRICE,
+      validFrom,
+      validUntil,
+    },
+  });
+  const title = found;
 
   const session = await verifySession();
   await createNotification(

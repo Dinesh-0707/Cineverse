@@ -1,5 +1,6 @@
+import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { requireAdmin } from "@/lib/dal";
+import { requireAdminAllowingSetup } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminTopBar from "@/components/admin/AdminTopBar";
@@ -10,10 +11,15 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+export const metadata: Metadata = {
+  title: "Cineverse Admin",
+  robots: { index: false, follow: false },
+};
+
 export default async function AdminLayout({
   children,
 }: LayoutProps<"/admin">) {
-  const session = await requireAdmin();
+  const session = await requireAdminAllowingSetup();
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
     select: { email: true },

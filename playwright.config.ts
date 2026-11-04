@@ -21,6 +21,18 @@ export default defineConfig({
     // would otherwise trip it and fail for reasons unrelated to the app.
     command: process.env.CI ? "npm run start" : "npm run dev",
     url: "http://localhost:3000",
+    // Blank, not absent: Next would otherwise fill them in from .env.local, so a
+    // local run would hit the real limiter (signup is capped per hour) and fail
+    // for reasons unrelated to the app.
+    env: {
+      UPSTASH_REDIS_REST_URL: "",
+      UPSTASH_REDIS_REST_TOKEN: "",
+      // Scripted tests fill forms instantly; the "too fast" check would refuse them.
+      BOT_MIN_FILL_MS: "0",
+      // Never run the CAPTCHA in tests.
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
+      TURNSTILE_SECRET_KEY: "",
+    },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

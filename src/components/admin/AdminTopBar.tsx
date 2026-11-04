@@ -1,4 +1,5 @@
 import { logout } from "@/app/actions/auth";
+import SubmitButton from "@/components/SubmitButton";
 
 export default function AdminTopBar({ email }: { email: string }) {
   return (
@@ -11,12 +12,12 @@ export default function AdminTopBar({ email }: { email: string }) {
       </a>
       <span className="text-sm text-[var(--admin-text-secondary)]">{email}</span>
       <form action={logout}>
-        <button
-          type="submit"
+        <SubmitButton
+          pendingLabel="Signing out…"
           className="rounded-[var(--admin-radius)] border border-[var(--admin-border)] px-3 py-1.5 text-sm text-[var(--admin-text)] hover:bg-[var(--admin-bg)]"
         >
           Sign out
-        </button>
+        </SubmitButton>
       </form>
     </header>
   );

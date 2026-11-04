@@ -48,6 +48,15 @@ export default async function BrowsePage() {
       <div className="-mt-20">
         {featured && <HeroBanner title={featured} />}
 
+        {!featured && genreRows.length === 0 && top10.length === 0 && newAndHot.length === 0 && (
+          <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
+            <h1 className="text-2xl font-bold">Nothing to watch yet</h1>
+            <p className="mt-2 max-w-sm text-sm text-muted">
+              New titles are on their way. Check back soon.
+            </p>
+          </div>
+        )}
+
         <div className="mt-8 flex flex-col gap-8">
           <TitleRow heading="Continue Watching" titles={continueWatching} />
           <Top10Row titles={top10} />

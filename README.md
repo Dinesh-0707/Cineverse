@@ -24,6 +24,45 @@ npx vercel deploy --prod --yes
 
 Set every variable from `.env.example` in Vercel → Settings → Environment Variables.
 
+## Bot protection
+
+Sign-up, sign-in and password-reset forms are guarded in layers (`src/lib/bot-signals.ts`, `src/lib/turnstile.ts`, `src/lib/bot-guard.ts`):
+
+- a hidden trap field and a "filled in too fast" check (people never trip either);
+- script clients (curl, python-requests, …) and throwaway email domains (mailinator, yopmail, …) are refused;
+- per-IP and per-account rate limits (see `src/lib/rate-limit.ts`);
+- **a CAPTCHA (Cloudflare Turnstile, free)**, which turns on when you set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. On sign-up and password reset it is always shown; on sign-in it appears after 3 wrong passwords from one address. Create the widget at dash.cloudflare.com → Turnstile, add the domain, then set both variables in Vercel and redeploy. Without the keys the other layers still run, but there is no CAPTCHA.
+
+Tests turn the speed check and the CAPTCHA off (`playwright.config.ts`); the checks themselves are covered by `e2e/bot-protection.spec.ts`.
+
+## Database security (Row Level Security)
+
+Row Level Security is switched on for every table, with no policies, so any database role other than the app's own (for example a read-only reporting user, or Neon's Data API if you ever enable it) sees **no rows** even if it is granted SELECT. The app itself is unaffected: it connects as the table owner, which bypasses RLS.
+
+- Use `npm run db:push` (not bare `prisma db push`): it applies the schema and then re-runs `scripts/enable-rls.ts`, because Prisma creates new tables without RLS.
+- `npm run db:rls:check` reports any table missing it; CI runs it and an e2e test asserts it.
+- If you ever add a second database role that must read data, give it explicit policies instead of disabling RLS.
+- Not done: per-user policies. The app's role bypasses RLS, so true per-user row filtering would need a separate restricted app role and a session variable set on every request.
+
+## Environment variables
+
+Set these in Vercel → Settings → Environment Variables (see `.env.example`). On startup a production server **refuses to run** without the first two, and logs a warning for each optional one that is missing.
+
+| Variable | Needed? | What it does |
+| --- | --- | --- |
+| `DATABASE_URL` | **Required** | Neon Postgres connection string |
+| `SESSION_SECRET` | **Required** (32+ random chars) | Signs login sessions: `openssl rand -base64 32` |
+| `UPSTASH_REDIS_REST_URL` / `_TOKEN` | Strongly recommended | Rate limiting; without them sign-in limits are off |
+| `RESEND_API_KEY` | Strongly recommended | Password reset and account emails |
+| `BLOB_READ_WRITE_TOKEN` | Needed for admin uploads | Vercel Blob storage |
+| `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Recommended | Error tracking |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Recommended | CAPTCHA on sign-up, sign-in and reset (Cloudflare Turnstile) |
+| `ADMIN_2FA_REQUIRED` | Recommended (`true`) | Makes admin two-factor sign-in mandatory |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | Recommended | Contact address on the legal pages |
+| `ADMIN_HOSTNAME`, `MAIN_HOSTNAME` | Optional (set both or neither) | Admin on its own subdomain |
+
+Anything starting with `NEXT_PUBLIC_` is sent to every browser: never put a secret in one.
+
 ## Before you take real customers
 
 1. **Use a separate database for development and tests.** The seed creates public logins (`admin@cineverse.com / admin1234`, `demo@cineverse.com / demo1234`). Never seed or run tests against the production database.
@@ -32,10 +71,12 @@ Set every variable from `.env.example` in Vercel → Settings → Environment Va
    ADMIN_EMAIL=you@yourdomain.com ADMIN_PASSWORD='a long passphrase' DEMOTE_SEEDED_ADMIN=true \
      npx tsx scripts/secure-admin.ts
    ```
-3. Remove the seeded demo viewer (`demo@cineverse.com`) from production in Admin → Users.
-4. Real payments are not built: the plans page is a demo checkout that charges nothing.
-5. Video playback uses file URLs / HLS manifests you upload; there is no transcoding pipeline.
-6. Set `RESEND_API_KEY` (password-reset email) and the Upstash variables (rate limiting fails open without them).
+3. **Turn on admin two-factor sign-in.** Sign in as admin, open **Admin → Security**, scan the QR code with an authenticator app, enter the code and save the backup codes. Then set `ADMIN_2FA_REQUIRED=true` in Vercel and redeploy: every admin must then enrol before reaching any admin page. If an admin loses their phone and backup codes, another admin can use **Users → (person) → Reset two-factor**. (Do the enrolment *before* setting the variable, or you lock yourself out.)
+4. Remove the seeded demo viewer (`demo@cineverse.com`) from production in Admin → Users.
+5. Real payments are not built: the plans page is a demo checkout that charges nothing.
+6. Video playback uses file URLs / HLS manifests you upload; there is no transcoding pipeline.
+7. **Turn on error tracking (Sentry).** Without these variables nothing is reported, even though error screens say it is. Create a Sentry project (platform: Next.js), then in Vercel → Environment Variables (Production and Preview) add `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` (same DSN), plus `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` (for readable stack traces). Redeploy, sign in as admin, open `/api/admin/sentry-test` and confirm `"enabled": true` and a "Cineverse test event" in Sentry. In Sentry, add an alert rule that emails you on new issues.
+8. Set `RESEND_API_KEY` (password-reset email) and the Upstash variables (rate limiting fails open without them).
 
 ## Domain Setup
 

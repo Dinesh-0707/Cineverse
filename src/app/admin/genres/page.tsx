@@ -1,8 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import GenreForm from "@/components/admin/GenreForm";
 import GenreRow from "@/components/admin/GenreRow";
+import { requireAdmin } from "@/lib/dal";
 
 export default async function AdminGenresPage() {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const genres = await prisma.genre.findMany({
     orderBy: { name: "asc" },
     include: { _count: { select: { titles: true } } },

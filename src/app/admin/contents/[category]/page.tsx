@@ -3,11 +3,15 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { adminPath } from "@/lib/admin-path";
 import { categoryBySlug } from "@/lib/content-categories";
+import { requireAdmin } from "@/lib/dal";
 
 export default async function ContentListPage({
   params,
   searchParams,
 }: PageProps<"/admin/contents/[category]">) {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const { category: slug } = await params;
   const category = categoryBySlug(slug);
   if (!category) notFound();

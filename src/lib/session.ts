@@ -3,9 +3,19 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import type { Role, SubscriptionStatus } from "@/generated/prisma/client";
 import { getMainHostname, isAdminSubdomainConfigured } from "@/lib/admin-routing";
+import { SECURE_COOKIES, cookieName, expiredCookieOptions, sessionLifetimeSeconds } from "@/lib/cookie-policy";
+import { revokeSession } from "@/lib/session-revocation";
 
-const secretKey = process.env.SESSION_SECRET!;
-const encodedKey = new TextEncoder().encode(secretKey);
+// Read when first needed rather than at import, so a build without the
+// secret still works, but a running server can never sign or accept a session
+// with a missing or weak one.
+function getKey() {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error("SESSION_SECRET must be set to at least 32 characters.");
+  }
+  return new TextEncoder().encode(secret);
+}
 
 // A cookie set on the main domain is host-only by default — the browser
 // will not send it to admin.<domain> (a different origin), so the admin
@@ -25,29 +35,30 @@ export type SessionPayload = {
 async function encrypt(payload: SessionPayload) {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
+    .setJti(crypto.randomUUID()) // lets this one session be revoked at sign-out
     .setIssuedAt()
-    .setExpirationTime("30d")
-    .sign(encodedKey);
+    .setExpirationTime(`${sessionLifetimeSeconds(payload.role)}s`)
+    .sign(getKey());
 }
 
 async function decrypt(session: string | undefined = "") {
   try {
-    const { payload } = await jwtVerify(session, encodedKey, {
+    const { payload } = await jwtVerify(session, getKey(), {
       algorithms: ["HS256"],
     });
-    return payload as SessionPayload & { exp: number; iat: number };
+    return payload as SessionPayload & { exp: number; iat: number; jti?: string };
   } catch {
     return null;
   }
 }
 
 export async function createSession(payload: SessionPayload) {
-  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + sessionLifetimeSeconds(payload.role) * 1000);
   const session = await encrypt(payload);
   const cookieStore = await cookies();
-  cookieStore.set("session", session, {
+  cookieStore.set(cookieName("session"), session, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: SECURE_COOKIES,
     expires: expiresAt,
     sameSite: "lax",
     path: "/",
@@ -57,9 +68,19 @@ export async function createSession(payload: SessionPayload) {
 
 export async function getSession() {
   const cookieStore = await cookies();
-  const session = cookieStore.get("session")?.value;
+  const session = cookieStore.get(cookieName("session"))?.value;
   if (!session) return null;
   return decrypt(session);
+}
+
+// Sign-out: end THIS session for good (not just in the browser) and clear the
+// cookies. Anyone replaying the old token is refused by verifySession.
+export async function endSession() {
+  const current = await getSession();
+  if (current?.jti) {
+    await revokeSession(current.jti, current.exp - Math.floor(Date.now() / 1000));
+  }
+  await deleteSession();
 }
 
 export async function deleteSession() {
@@ -67,15 +88,18 @@ export async function deleteSession() {
   // A cookie's domain (and path) must match exactly how it was set, or the
   // browser won't recognize it as the same cookie to delete — plain
   // cookieStore.delete("session") only clears a host-only cookie.
-  cookieStore.delete({ name: "session", path: "/", domain: COOKIE_DOMAIN });
-  cookieStore.delete({ name: "profileId", path: "/", domain: COOKIE_DOMAIN });
+  // Expire (rather than cookieStore.delete) so the header carries the same
+  // Secure attribute as the cookie did: see expiredCookieOptions.
+  for (const name of ["session", "profileId"]) {
+    cookieStore.set({ name: cookieName(name), ...expiredCookieOptions(COOKIE_DOMAIN) });
+  }
 }
 
 export async function setProfileId(profileId: string) {
   const cookieStore = await cookies();
-  cookieStore.set("profileId", profileId, {
+  cookieStore.set(cookieName("profileId"), profileId, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: SECURE_COOKIES,
     sameSite: "lax",
     path: "/",
     domain: COOKIE_DOMAIN,
@@ -89,10 +113,10 @@ export async function setProfileId(profileId: string) {
 
 export async function getProfileId() {
   const cookieStore = await cookies();
-  return cookieStore.get("profileId")?.value ?? null;
+  return cookieStore.get(cookieName("profileId"))?.value ?? null;
 }
 
 export async function clearProfileId() {
   const cookieStore = await cookies();
-  cookieStore.delete({ name: "profileId", path: "/", domain: COOKIE_DOMAIN });
+  cookieStore.set({ name: cookieName("profileId"), ...expiredCookieOptions(COOKIE_DOMAIN) });
 }

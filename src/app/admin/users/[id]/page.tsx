@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { verifySession } from "@/lib/dal";
+import { requireAdmin } from "@/lib/dal";
 import { adminPath } from "@/lib/admin-path";
 import ConfirmForm from "@/components/admin/ConfirmForm";
 import StatusBadge from "@/components/admin/StatusBadge";
-import { forceLogoutUser, setUserSubscriptionStatus, toggleUserRole } from "@/app/actions/admin";
+import { forceLogoutUser, resetUserTwoFactor, setUserSubscriptionStatus, toggleUserRole } from "@/app/actions/admin";
 
 export default async function AdminUserDetailPage({ params }: PageProps<"/admin/users/[id]">) {
   const { id } = await params;
   const [session, user, base] = await Promise.all([
-    verifySession(),
+    requireAdmin(),
     prisma.user.findUnique({
       where: { id },
       select: {
@@ -20,6 +20,7 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
         role: true,
         subscriptionStatus: true,
         subscriptionPlan: true,
+        twoFactorEnabledAt: true,
         createdAt: true,
         _count: { select: { profiles: true } },
       },
@@ -60,6 +61,7 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
           <StatusBadge label="No subscription" variant="dashed" />
         )}
         {user.role === "ADMIN" && <StatusBadge label="Admin" variant="outline" />}
+        {user.twoFactorEnabledAt && <StatusBadge label="2FA on" variant="outline" />}
       </div>
 
       <div className="mt-6 flex flex-col gap-3">
@@ -83,6 +85,15 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
           buttonClassName={buttonClass}
           confirmMessage={`Log ${user.name} out of every device? They will have to sign in again.`}
         />
+        {!isSelf && user.twoFactorEnabledAt && (
+          <ConfirmForm
+            action={resetUserTwoFactor}
+            hiddenFields={{ userId: user.id }}
+            buttonLabel="Reset two-factor"
+            buttonClassName={buttonClass}
+            confirmMessage={`Reset two-factor sign-in for ${user.name}? They are signed out everywhere and can sign in with just their password until they set it up again.`}
+          />
+        )}
         {!isSelf && (
           <ConfirmForm
             action={toggleUserRole}

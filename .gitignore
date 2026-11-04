@@ -57,3 +57,11 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# secrets (never commit these)
+secrets*.json
+service-account*.json
+id_rsa*
+*.p12
+*.key
+*.sqlite

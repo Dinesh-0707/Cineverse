@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { login } from "@/app/actions/auth";
+import BotTrap from "@/components/BotTrap";
+import TurnstileWidget from "@/components/TurnstileWidget";
 
 export default function LoginPage() {
   const [state, action, pending] = useActionState(login, undefined);
@@ -16,14 +18,17 @@ export default function LoginPage() {
         </Link>
         <div className="rounded-lg border border-border bg-surface p-8">
           <h1 className="mb-6 text-2xl font-semibold">Sign in</h1>
-          <form action={action} className="flex flex-col gap-4">
+          <form action={action} className="relative flex flex-col gap-4">
+            <BotTrap />
             <div>
               <input
                 id="email"
                 name="email"
                 type="email"
+                autoComplete="email"
+                maxLength={254}
                 placeholder="Email"
-                className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+                className="w-full rounded-md border border-border bg-background px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
               />
               {state?.errors?.email && (
                 <p className="mt-1 text-xs text-accent">{state.errors.email[0]}</p>
@@ -34,8 +39,10 @@ export default function LoginPage() {
                 id="password"
                 name="password"
                 type="password"
+                autoComplete="current-password"
+                maxLength={72}
                 placeholder="Password"
-                className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+                className="w-full rounded-md border border-border bg-background px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
               />
               {state?.errors?.password && (
                 <p className="mt-1 text-xs text-accent">{state.errors.password[0]}</p>
@@ -47,6 +54,7 @@ export default function LoginPage() {
                 Forgot password?
               </Link>
             </div>
+            {state?.challenge && <TurnstileWidget resetKey={state} />}
             {state?.message && (
               <p className="rounded-md bg-accent/10 px-3 py-2 text-sm text-accent">
                 {state.message}

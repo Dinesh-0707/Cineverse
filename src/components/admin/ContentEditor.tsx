@@ -153,6 +153,11 @@ export default function ContentEditor({
             <span className="text-[var(--admin-text-secondary)]">Genre: </span>
             {editingInfo ? (
               <span className="mt-1 flex flex-wrap gap-2">
+                {genres.length === 0 && (
+                  <span className="text-[var(--admin-text-secondary)]">
+                    No genres exist yet. Add one under Genres in the sidebar.
+                  </span>
+                )}
                 {genres.map((g) => (
                   <label
                     key={g.id}

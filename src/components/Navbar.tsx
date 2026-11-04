@@ -2,6 +2,8 @@ import Link from "next/link";
 import { logout } from "@/app/actions/auth";
 import { getAdminEntryHref } from "@/lib/admin-routing";
 import NotificationBell from "@/components/NotificationBell";
+import MobileMenu from "@/components/MobileMenu";
+import SubmitButton from "@/components/SubmitButton";
 
 export default function Navbar({
   profileName,
@@ -14,6 +16,21 @@ export default function Navbar({
   isAdmin: boolean;
   isKids?: boolean;
 }) {
+  const menuLinks = [
+    { href: "/browse", label: "Home" },
+    ...(isKids
+      ? []
+      : [
+          { href: "/theatre", label: "Theatre", highlight: true },
+          { href: "/browse/history", label: "Recently Watched" },
+          { href: "/browse/wrapped", label: "✨ Wrapped" },
+          { href: "/browse/tickets", label: "My Tickets" },
+        ]),
+    ...(isAdmin ? [{ href: getAdminEntryHref(), label: "Admin" }] : []),
+    { href: "/account", label: "Account" },
+    { href: "/profiles", label: "Switch profile" },
+  ];
+
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between gap-2 bg-gradient-to-b from-black/90 to-transparent px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-12 sm:py-4">
       <div className="flex items-center gap-8">
@@ -58,7 +75,7 @@ export default function Navbar({
           </Link>
         )}
         {!isKids && <NotificationBell />}
-        <Link href="/account" className="flex min-h-11 min-w-11 items-center justify-center gap-2 text-sm text-muted hover:text-foreground">
+        <Link href="/account" className="hidden min-h-11 min-w-11 items-center justify-center gap-2 text-sm text-muted hover:text-foreground sm:flex">
           <span
             className="flex h-8 w-8 items-center justify-center rounded-md text-sm font-semibold text-white"
             style={{ backgroundColor: avatarColor }}
@@ -67,11 +84,15 @@ export default function Navbar({
           </span>
           <span className="hidden sm:inline">{profileName}</span>
         </Link>
-        <form action={logout}>
-          <button type="submit" className="inline-flex min-h-11 items-center whitespace-nowrap px-1.5 text-sm text-muted hover:text-foreground">
+        <form action={logout} className="hidden sm:block">
+          <SubmitButton
+            pendingLabel="Signing out…"
+            className="inline-flex min-h-11 items-center whitespace-nowrap px-1.5 text-sm text-muted hover:text-foreground"
+          >
             Sign out
-          </button>
+          </SubmitButton>
         </form>
+        <MobileMenu links={menuLinks} profileName={profileName} avatarColor={avatarColor} />
       </div>
     </header>
   );

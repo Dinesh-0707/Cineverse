@@ -37,3 +37,51 @@ export async function sendPasswordResetEmail(to: string, otp: string) {
 
   return { sent: true as const };
 }
+
+export async function sendPasswordChangedEmail(to: string) {
+  if (!resend) return { sent: false as const };
+
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: "Your Cineverse password was changed",
+    html: `
+      <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+        <h1 style="color: #B8860B;">CINEVERSE</h1>
+        <p>Your password was just changed and you were signed out everywhere.</p>
+        <p style="color: #666; font-size: 13px;">
+          If this wasn't you, reset your password again straight away and contact support.
+        </p>
+      </div>
+    `,
+  });
+  if (error) {
+    console.error("Failed to send password changed email:", error);
+    return { sent: false as const };
+  }
+  return { sent: true as const };
+}
+
+export async function sendAccountDeletedEmail(to: string) {
+  if (!resend) return { sent: false as const };
+
+  const { error } = await resend.emails.send({
+    from: FROM,
+    to,
+    subject: "Your Cineverse account has been deleted",
+    html: `
+      <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+        <h1 style="color: #B8860B;">CINEVERSE</h1>
+        <p>Your Cineverse account and its profiles, watch history, lists and reviews have been deleted, as you asked.</p>
+        <p style="color: #666; font-size: 13px;">
+          If you didn't do this, contact support straight away.
+        </p>
+      </div>
+    `,
+  });
+  if (error) {
+    console.error("Failed to send account deleted email:", error);
+    return { sent: false as const };
+  }
+  return { sent: true as const };
+}

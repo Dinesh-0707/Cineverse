@@ -1,104 +1,144 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import LegalPage, { Bullets, ContactLine, Section } from "@/components/LegalPage";
 
-export const metadata = { title: "Terms of Service — Cineverse" };
+export const metadata: Metadata = {
+  title: "Terms of Service — Cineverse",
+  description: "The rules for using Cineverse: accounts, subscriptions, Theatre tickets and acceptable use.",
+};
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen px-6 py-16 sm:px-12">
-      <div className="mx-auto max-w-2xl">
-        <Link href="/" className="text-xl font-bold cv-gradient-text">
-          CINEVERSE
-        </Link>
-
-        <h1 className="mt-8 text-3xl font-bold">Terms of Service</h1>
-        <p className="mt-2 text-sm text-muted">Last updated: {new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}</p>
-
-        <p className="mt-6 rounded-md border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-accent">
-          This is a template starting point, not a substitute for legal advice. Have a
-          lawyer review and adapt it to your business before relying on it in production.
+    <LegalPage
+      title="Terms of Service"
+      intro="These terms are the agreement between you and Cineverse about using our streaming service. Please read them. By creating an account or using Cineverse you accept them."
+    >
+      <Section title="1. Who can use Cineverse">
+        <p>
+          The account holder must be an adult (18, or the age of majority where you live) and give
+          accurate details. Children may watch only through a Kids profile that the account holder
+          creates and supervises; the account holder is responsible for everything done on their
+          account and its profiles.
         </p>
+        <p>
+          Keep your password private. Tell us straight away if you think someone else has used your
+          account, and use the password reset to lock them out.
+        </p>
+      </Section>
 
-        <div className="mt-8 flex flex-col gap-6 text-sm leading-relaxed text-foreground/90">
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">1. Acceptance of Terms</h2>
-            <p className="mt-2">
-              By creating an account or using Cineverse, you agree to these Terms of Service
-              and our <Link href="/privacy" className="text-accent hover:underline">Privacy Policy</Link>.
-              If you don&apos;t agree, please don&apos;t use the service.
-            </p>
-          </section>
+      <Section title="2. Subscriptions">
+        <p>
+          Plans, prices and what each includes (picture quality, number of devices, audio) are shown
+          on the Plans page before you choose. Choosing a plan activates your subscription. An
+          annual option and promo or referral codes may reduce the price; a code applies only as
+          described when you enter it and cannot be exchanged for cash.
+        </p>
+        <p>
+          <strong className="text-foreground">Cancelling.</strong> You can cancel at any time from
+          your account page. Cancelling ends your access to the service straight away, and you can
+          reactivate from the same page. If you pay by card in future, we will explain at checkout
+          how renewals and refunds work before you pay, and we will update these terms.
+        </p>
+        <p>
+          Plan limits (such as the number of devices streaming at once) apply to your plan. Do not
+          share your account outside your household.
+        </p>
+      </Section>
 
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">2. Accounts &amp; Eligibility</h2>
-            <p className="mt-2">
-              You must provide accurate account information and are responsible for
-              activity under your account. Cineverse profiles marked as a Kids profile are
-              intended for use by children under the supervision of the account holder, who
-              remains responsible for that profile&apos;s use.
-            </p>
-          </section>
+      <Section title="3. Cineverse Theatre">
+        <Bullets
+          items={[
+            "Theatre titles are early-access releases. Access needs a Theatre ticket or a plan that includes Theatre.",
+            "A ticket for a scheduled showtime gives you a seat for that showing. An instant ticket gives access to one title for 48 hours from purchase. The price is shown before you confirm.",
+            "Tickets are for the person who bought them and for personal viewing only.",
+            "Tickets are generally non-refundable once the access window has begun. If a showing is cancelled or does not work because of a fault on our side, tell us and we will put it right.",
+          ]}
+        />
+      </Section>
 
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">3. Subscriptions &amp; Billing</h2>
-            <p className="mt-2">
-              Paid plans renew automatically until cancelled. Pricing, available plans, and
-              payment processing details will be presented at checkout. You can cancel
-              anytime from your account page; access continues until the end of the current
-              billing period.
-            </p>
-          </section>
+      <Section title="4. Using the service">
+        <p>
+          Content on Cineverse is licensed to you for personal, non-commercial viewing only. You
+          agree not to:
+        </p>
+        <Bullets
+          items={[
+            "copy, record, download, redistribute or publicly show content;",
+            "get around access controls, plan limits, maturity ratings or Kids profile restrictions;",
+            "use bots or scrapers, probe the service for weaknesses, or disrupt it for others;",
+            "use someone else's account, or help others do so.",
+          ]}
+        />
+        <p>
+          Cineverse and its content belong to us or our licensors. Nothing in these terms gives you
+          ownership of them.
+        </p>
+      </Section>
 
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">4. Content &amp; Acceptable Use</h2>
-            <p className="mt-2">
-              Content on Cineverse is licensed for personal, non-commercial streaming only.
-              You may not copy, redistribute, or publicly perform any content, or attempt to
-              circumvent access controls or maturity ratings.
-            </p>
-          </section>
+      <Section title="5. Ratings and reviews">
+        <p>
+          You own what you write. By posting a rating or review you let us display it in the service
+          to other viewers. Keep it lawful and respectful: no hate, harassment, spam, spoilers
+          presented as warnings, or personal information about others. We may remove reviews that
+          break these rules.
+        </p>
+      </Section>
 
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">5. Cineverse Theatre Tickets</h2>
-            <p className="mt-2">
-              Theatre tickets grant time-limited access to a specific title as described at
-              purchase. Tickets are generally non-refundable once the access window has
-              begun.
-            </p>
-          </section>
+      <Section title="6. The service itself">
+        <p>
+          We work to keep Cineverse available and accurate, but we do not promise it will always be
+          uninterrupted or error-free. The catalogue changes: titles can be added, scheduled or
+          removed at any time, and availability may differ by plan.
+        </p>
+      </Section>
 
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">6. Termination</h2>
-            <p className="mt-2">
-              We may suspend or terminate accounts that violate these terms. You may stop
-              using the service and cancel your subscription at any time.
-            </p>
-          </section>
+      <Section title="7. Suspension and ending your account">
+        <p>
+          We may suspend or close an account that breaks these terms, puts the service or other
+          people at risk, or is used fraudulently. Where we reasonably can, we will tell you why.
+          You can stop using Cineverse whenever you like, and you can delete your account yourself
+          from your account page. What deletion removes is described in the{" "}
+          <Link href="/privacy" className="text-foreground underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
+      </Section>
 
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">7. Disclaimers &amp; Liability</h2>
-            <p className="mt-2">
-              The service is provided &ldquo;as is&rdquo; without warranties of any kind. To the
-              maximum extent permitted by law, Cineverse is not liable for indirect or
-              consequential damages arising from use of the service.
-            </p>
-          </section>
+      <Section title="8. Our responsibility">
+        <p>
+          The service is provided &ldquo;as is&rdquo;. We are not liable for indirect or
+          consequential losses, or for loss caused by things outside our reasonable control, to the
+          extent the law allows. Nothing in these terms limits liability that cannot be limited by
+          law, including for death or personal injury caused by negligence, or for fraud, and it does
+          not remove consumer rights you have under the law where you live.
+        </p>
+      </Section>
 
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">8. Changes to These Terms</h2>
-            <p className="mt-2">
-              We may update these terms from time to time. Continued use of Cineverse after
-              changes take effect constitutes acceptance of the revised terms.
-            </p>
-          </section>
+      <Section title="9. Your data">
+        <p>
+          How we collect and use personal information is explained in the{" "}
+          <Link href="/privacy" className="text-foreground underline">
+            Privacy Policy
+          </Link>
+          , which forms part of these terms.
+        </p>
+      </Section>
 
-          <section>
-            <h2 className="text-lg font-semibold text-foreground">9. Contact</h2>
-            <p className="mt-2">
-              Questions about these terms? Reach out via your account support channel.
-            </p>
-          </section>
-        </div>
-      </div>
-    </div>
+      <Section title="10. Changes to these terms">
+        <p>
+          We may update these terms. When a change matters, we will update the date above and, for
+          significant changes, tell you in the service or by email. If you keep using Cineverse after
+          the change takes effect, you accept the new terms; if you do not agree, you can cancel and
+          stop using it.
+        </p>
+      </Section>
+
+      <Section title="11. Contact">
+        <p>
+          Questions about these terms: <ContactLine />.
+        </p>
+      </Section>
+    </LegalPage>
   );
 }
