@@ -29,9 +29,21 @@ export async function hasTheatreAccess(
   return !!ticket;
 }
 
+// A showtime stays bookable until this long after it starts (late arrivals),
+// matching what the showtimes list on the tickets page offers.
+export const SHOWTIME_BOOKABLE_AFTER_START_MS = 3 * 60 * 60 * 1000;
+
+export function isShowtimeBookable(startsAt: Date) {
+  return startsAt.getTime() >= Date.now() - SHOWTIME_BOOKABLE_AFTER_START_MS;
+}
+
+export function isValidSeatLabel(totalSeats: number, label: string) {
+  return seatLabels(totalSeats).includes(label);
+}
+
 export async function getUpcomingShowtimes(titleId: string) {
   const showtimes = await prisma.showtime.findMany({
-    where: { titleId, startsAt: { gte: new Date(Date.now() - 3 * 60 * 60 * 1000) } },
+    where: { titleId, startsAt: { gte: new Date(Date.now() - SHOWTIME_BOOKABLE_AFTER_START_MS) } },
     include: { _count: { select: { tickets: true } } },
     orderBy: { startsAt: "asc" },
   });

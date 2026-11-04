@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentProfile, getCurrentUser } from "@/lib/dal";
-import { getTitleBySlug } from "@/lib/catalog";
+import { getTitleBySlug, isVisibleToViewer } from "@/lib/catalog";
 import {
   TICKET_PRICE,
   getSeatMap,
@@ -24,6 +24,7 @@ export default async function TicketsPage({
   const booked = sp.booked === "1";
   const seatTaken = sp.error === "seat-taken";
   const bookingFailed = sp.error === "booking-failed";
+  const showtimeClosed = sp.error === "showtime-closed";
 
   const user = await getCurrentUser();
   const profile = await getCurrentProfile();
@@ -31,6 +32,7 @@ export default async function TicketsPage({
 
   const title = await getTitleBySlug(slug);
   if (!title || !title.theatreRelease) notFound();
+  if (!isVisibleToViewer(title) && user.role !== "ADMIN") notFound();
 
   const alreadyHasAccess = await hasTheatreAccess(user, profile.id, title.id);
   const showtimes = await getUpcomingShowtimes(title.id);
@@ -67,6 +69,11 @@ export default async function TicketsPage({
           {seatTaken && (
             <p className="mt-4 rounded-md border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent">
               That seat was just taken by someone else — pick another.
+            </p>
+          )}
+          {showtimeClosed && (
+            <p className="mt-4 rounded-md border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent">
+              That showtime has already started and is no longer taking bookings — pick another.
             </p>
           )}
           {bookingFailed && (

@@ -199,7 +199,7 @@ test("Users: search, status filter and the user detail actions", async ({ page }
   // Another user's page offers all three actions.
   await page.goto("/admin/users?q=demo@cineverse.com");
   await row.getByRole("link", { name: "Open" }).click();
-  await expect(page.getByRole("button", { name: /^(Suspend|Activate) account$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Suspend account|Lift suspension)$/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Force logout everywhere" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Make|Remove) admin$/ })).toBeVisible();
 
@@ -207,5 +207,5 @@ test("Users: search, status filter and the user detail actions", async ({ page }
   await page.goto("/admin/users?q=admin@cineverse.com");
   await page.getByRole("link", { name: "Open" }).first().click();
   await expect(page.getByRole("button", { name: "Force logout everywhere" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Suspend account|Make admin|Remove admin/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Suspend account|Lift suspension|Make admin|Remove admin/ })).toHaveCount(0);
 });

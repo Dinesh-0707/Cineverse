@@ -3,14 +3,21 @@ import { prisma } from "@/lib/prisma";
 import { adminPath } from "@/lib/admin-path";
 import StatusBadge from "@/components/admin/StatusBadge";
 
+// ACTIVE/CANCELED/NONE filter on subscriptionStatus; SUSPENDED filters on
+// the separate admin ban flag.
 const STATUS_FILTERS = {
   ACTIVE: "Active",
-  CANCELED: "Suspended",
+  CANCELED: "Canceled",
   NONE: "No subscription",
+  SUSPENDED: "Suspended",
 } as const;
 
-function statusLabel(status: string) {
-  return STATUS_FILTERS[status as keyof typeof STATUS_FILTERS] ?? status;
+function statusLabel(user: { subscriptionStatus: string; suspended: boolean }) {
+  if (user.suspended) return "Suspended";
+  return (
+    STATUS_FILTERS[user.subscriptionStatus as keyof typeof STATUS_FILTERS] ??
+    user.subscriptionStatus
+  );
 }
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
@@ -25,11 +32,15 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
     prisma.user.findMany({
       where: {
         ...(q ? { email: { contains: q, mode: "insensitive" as const } } : {}),
-        ...(status ? { subscriptionStatus: status } : {}),
+        ...(status === "SUSPENDED"
+          ? { suspended: true }
+          : status
+            ? { subscriptionStatus: status }
+            : {}),
       },
       orderBy: { createdAt: "desc" },
       take: 200,
-      select: { id: true, name: true, email: true, role: true, subscriptionStatus: true },
+      select: { id: true, name: true, email: true, role: true, subscriptionStatus: true, suspended: true },
     }),
     adminPath("/users"),
   ]);
@@ -85,7 +96,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
               <p className="truncate text-xs text-[var(--admin-text-secondary)]">{user.email}</p>
             </div>
             <span className="text-sm text-[var(--admin-text-secondary)]">
-              {statusLabel(user.subscriptionStatus)}
+              {statusLabel(user)}
             </span>
             <Link
               href={`${base}/${user.id}`}

@@ -24,6 +24,8 @@ npx vercel deploy --prod --yes
 
 Set every variable from `.env.example` in Vercel → Settings → Environment Variables.
 
+**When `prisma/schema.prisma` changes, update the production database first:** run `npm run db:push` with `DATABASE_URL` pointing at production *before* deploying the new code. The deploy does not change the database, and code that reads a column the database doesn't have yet will fail on every request.
+
 ## Before you take real customers
 
 1. **Use a separate database for development and tests.** The seed creates public logins (`admin@cineverse.com / admin1234`, `demo@cineverse.com / demo1234`). Never seed or run tests against the production database.

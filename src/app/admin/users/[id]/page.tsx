@@ -5,7 +5,7 @@ import { verifySession } from "@/lib/dal";
 import { adminPath } from "@/lib/admin-path";
 import ConfirmForm from "@/components/admin/ConfirmForm";
 import StatusBadge from "@/components/admin/StatusBadge";
-import { forceLogoutUser, setUserSubscriptionStatus, toggleUserRole } from "@/app/actions/admin";
+import { forceLogoutUser, setUserSuspended, toggleUserRole } from "@/app/actions/admin";
 
 export default async function AdminUserDetailPage({ params }: PageProps<"/admin/users/[id]">) {
   const { id } = await params;
@@ -20,6 +20,7 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
         role: true,
         subscriptionStatus: true,
         subscriptionPlan: true,
+        suspended: true,
         createdAt: true,
         _count: { select: { profiles: true } },
       },
@@ -52,10 +53,11 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
       </p>
 
       <div className="mt-4 flex items-center gap-2">
+        {user.suspended && <StatusBadge label="Suspended" variant="outline" />}
         {isActive ? (
           <StatusBadge label="Active" variant="solid" />
         ) : user.subscriptionStatus === "CANCELED" ? (
-          <StatusBadge label="Suspended" variant="outline" />
+          <StatusBadge label="Canceled" variant="outline" />
         ) : (
           <StatusBadge label="No subscription" variant="dashed" />
         )}
@@ -65,14 +67,14 @@ export default async function AdminUserDetailPage({ params }: PageProps<"/admin/
       <div className="mt-6 flex flex-col gap-3">
         {!isSelf && (
           <ConfirmForm
-            action={setUserSubscriptionStatus}
-            hiddenFields={{ userId: user.id, status: isActive ? "CANCELED" : "ACTIVE" }}
-            buttonLabel={isActive ? "Suspend account" : "Activate account"}
+            action={setUserSuspended}
+            hiddenFields={{ userId: user.id, suspended: user.suspended ? "false" : "true" }}
+            buttonLabel={user.suspended ? "Lift suspension" : "Suspend account"}
             buttonClassName={buttonClass}
             confirmMessage={
-              isActive
-                ? `Suspend ${user.name}'s account? They lose access until you activate it again.`
-                : `Activate ${user.name}'s account?`
+              user.suspended
+                ? `Lift the suspension on ${user.name}'s account? They will be able to sign in again.`
+                : `Suspend ${user.name}'s account? They are signed out everywhere and can't sign in or re-subscribe until you lift it.`
             }
           />
         )}

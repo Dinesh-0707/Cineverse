@@ -36,6 +36,29 @@ export async function updateWatchProgress(
 ) {
   const profile = await getCurrentProfile();
 
+  // Called straight from the browser, so the arguments are untrusted: reject
+  // anything that isn't a sane whole number of seconds (NaN, negatives, or
+  // values past Postgres' Int range would otherwise throw or store junk).
+  if (
+    typeof titleId !== "string" ||
+    !Number.isInteger(progressSeconds) ||
+    progressSeconds < 0 ||
+    progressSeconds > 2_000_000_000 ||
+    (episodeId !== undefined && typeof episodeId !== "string")
+  ) {
+    return;
+  }
+
+  // The episode must belong to this title, or history would point at an
+  // episode from a different show.
+  if (episodeId) {
+    const episode = await prisma.episode.findFirst({
+      where: { id: episodeId, titleId },
+      select: { id: true },
+    });
+    if (!episode) return;
+  }
+
   await prisma.watchHistory.upsert({
     where: { profileId_titleId: { profileId: profile.id, titleId } },
     create: {

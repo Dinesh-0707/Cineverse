@@ -5,29 +5,62 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentProfile, verifySession } from "@/lib/dal";
-import { TICKET_PRICE, TICKET_VALID_HOURS } from "@/lib/tickets";
+import { isVisibleToViewer } from "@/lib/catalog";
+import {
+  TICKET_PRICE,
+  TICKET_VALID_HOURS,
+  isShowtimeBookable,
+  isValidSeatLabel,
+} from "@/lib/tickets";
 import { createNotification } from "@/lib/notifications";
 import { reportError, withErrorReporting } from "@/lib/monitoring";
 
+// Theatre tickets are for theatre-release titles that are live for viewers
+// — not drafts, not regular catalogue titles. Admins may preview anything.
+function canTicketTitle(
+  title: { theatreRelease: boolean; status: string; releaseAt: Date },
+  role: string
+) {
+  return title.theatreRelease && (isVisibleToViewer(title) || role === "ADMIN");
+}
+
 export async function bookShowtimeTicket(formData: FormData) {
+  const session = await verifySession();
   const profile = await getCurrentProfile();
+  // Mirrors the tickets page, which kids profiles can't reach.
+  if (profile.isKids) redirect("/browse");
+
   const showtimeId = formData.get("showtimeId");
   const seatLabel = formData.get("seatLabel");
-  const slug = formData.get("slug");
 
-  if (
-    typeof showtimeId !== "string" ||
-    typeof seatLabel !== "string" ||
-    typeof slug !== "string"
-  ) {
+  if (typeof showtimeId !== "string" || typeof seatLabel !== "string") {
     throw new Error("Invalid booking request.");
   }
 
   const showtime = await prisma.showtime.findUnique({
     where: { id: showtimeId },
-    include: { title: { select: { name: true } } },
+    include: {
+      title: {
+        select: { name: true, slug: true, theatreRelease: true, status: true, releaseAt: true },
+      },
+    },
   });
-  if (!showtime) throw new Error("Showtime not found.");
+  if (!showtime || !canTicketTitle(showtime.title, session.role)) {
+    throw new Error("Showtime not found.");
+  }
+
+  // Redirect back using the slug from the database, never the one the form
+  // submitted.
+  const slug = showtime.title.slug;
+
+  if (!isShowtimeBookable(showtime.startsAt)) {
+    redirect(`/theatre/${slug}/tickets?error=showtime-closed`);
+  }
+  // Only seats that exist on this showtime's seat map — otherwise a crafted
+  // request could book "Z99" and oversell the screen past totalSeats.
+  if (!isValidSeatLabel(showtime.totalSeats, seatLabel)) {
+    redirect(`/theatre/${slug}/tickets?showtime=${showtime.id}&error=booking-failed`);
+  }
 
   const validFrom = showtime.startsAt;
   const validUntil = new Date(validFrom.getTime() + TICKET_VALID_HOURS * 60 * 60 * 1000);
@@ -47,8 +80,6 @@ export async function bookShowtimeTicket(formData: FormData) {
   } catch (err) {
     // A unique-constraint conflict here just means someone else booked the
     // same seat a moment ago — expected, not a bug, so it's not reported.
-    // Anything else is a real failure and was previously silently treated
-    // as "seat taken" too, hiding genuine errors from monitoring.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       redirect(`/theatre/${slug}/tickets?error=seat-taken`);
     }
@@ -56,7 +87,6 @@ export async function bookShowtimeTicket(formData: FormData) {
     redirect(`/theatre/${slug}/tickets?error=booking-failed`);
   }
 
-  const session = await verifySession();
   await createNotification(
     session.userId,
     "TICKET_CONFIRMED",
@@ -73,42 +103,47 @@ export async function bookShowtimeTicket(formData: FormData) {
 export const buyInstantTicket = withErrorReporting(
   "theatre.buyInstantTicket",
   async function buyInstantTicket(formData: FormData) {
-  const profile = await getCurrentProfile();
-  const titleId = formData.get("titleId");
-  const slug = formData.get("slug");
+    const session = await verifySession();
+    const profile = await getCurrentProfile();
+    if (profile.isKids) redirect("/browse");
 
-  if (typeof titleId !== "string" || typeof slug !== "string") {
-    throw new Error("Invalid ticket request.");
-  }
+    const titleId = formData.get("titleId");
+    if (typeof titleId !== "string") {
+      throw new Error("Invalid ticket request.");
+    }
 
-  const validFrom = new Date();
-  const validUntil = new Date(validFrom.getTime() + TICKET_VALID_HOURS * 60 * 60 * 1000);
+    const title = await prisma.title.findUnique({
+      where: { id: titleId },
+      select: { id: true, name: true, slug: true, theatreRelease: true, status: true, releaseAt: true },
+    });
+    if (!title || !canTicketTitle(title, session.role)) {
+      throw new Error("Title not found.");
+    }
 
-  const [, title] = await Promise.all([
-    prisma.ticket.create({
+    const validFrom = new Date();
+    const validUntil = new Date(validFrom.getTime() + TICKET_VALID_HOURS * 60 * 60 * 1000);
+
+    await prisma.ticket.create({
       data: {
         profileId: profile.id,
-        titleId,
+        titleId: title.id,
         price: TICKET_PRICE,
         validFrom,
         validUntil,
       },
-    }),
-    prisma.title.findUnique({ where: { id: titleId }, select: { name: true } }),
-  ]);
+    });
 
-  const session = await verifySession();
-  await createNotification(
-    session.userId,
-    "TICKET_CONFIRMED",
-    "Ticket confirmed 🎟",
-    `Your instant ticket for ${title?.name ?? "your movie"} is ready — valid for 48 hours.`,
-    `/browse/tickets`
-  );
+    await createNotification(
+      session.userId,
+      "TICKET_CONFIRMED",
+      "Ticket confirmed 🎟",
+      `Your instant ticket for ${title.name} is ready — valid for ${TICKET_VALID_HOURS} hours.`,
+      `/browse/tickets`
+    );
 
-  revalidatePath(`/theatre/${slug}/tickets`);
-  revalidatePath(`/title/${slug}`);
-  revalidatePath("/browse/tickets");
-  redirect(`/watch/${slug}`);
+    revalidatePath(`/theatre/${title.slug}/tickets`);
+    revalidatePath(`/title/${title.slug}`);
+    revalidatePath("/browse/tickets");
+    redirect(`/watch/${title.slug}`);
   }
 );

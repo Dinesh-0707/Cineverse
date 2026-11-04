@@ -89,7 +89,7 @@ export async function getAdminAnalytics(f: ResolvedFilters) {
     }),
     prisma.user.count({ where: { createdAt: inRange(f.start, f.end) } }),
     prisma.user.count({ where: { createdAt: inRange(f.prevStart, f.prevEnd) } }),
-    prisma.user.count({ where: { subscriptionStatus: "ACTIVE" } }),
+    prisma.user.count({ where: { subscriptionStatus: "ACTIVE", suspended: false } }),
     prisma.review.aggregate({
       where: { createdAt: inRange(f.start, f.end), ...titleScope },
       _count: { _all: true },

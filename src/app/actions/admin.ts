@@ -375,7 +375,9 @@ export const toggleUserRole = withErrorReporting(
     const newRole = user.role === "ADMIN" ? "USER" : "ADMIN";
     await prisma.user.update({
       where: { id: userId },
-      data: { role: newRole },
+      // Bump sessionVersion so the user's existing sessions (whose JWT still
+      // carries the old role) stop working immediately.
+      data: { role: newRole, sessionVersion: { increment: 1 } },
     });
 
     await logAdminAction(session, "user.role", `Changed ${user.email}'s role to ${newRole}`);
@@ -384,29 +386,37 @@ export const toggleUserRole = withErrorReporting(
   }
 );
 
-export const setUserSubscriptionStatus = withErrorReporting(
-  "admin.user.subscription",
-  async function setUserSubscriptionStatus(formData: FormData) {
+// A real ban, separate from the user's own subscription status: a suspended
+// user can't sign in, pair a TV or re-subscribe until an admin lifts it (see
+// verifySession in src/lib/dal.ts, login in actions/auth.ts, and
+// api/device/poll).
+export const setUserSuspended = withErrorReporting(
+  "admin.user.suspend",
+  async function setUserSuspended(formData: FormData) {
     const session = await requireAdmin();
     const userId = formData.get("userId");
-    const status = formData.get("status");
+    const suspended = formData.get("suspended");
     if (typeof userId !== "string") throw new Error("Invalid user.");
-    if (status !== "ACTIVE" && status !== "CANCELED") {
-      throw new Error("Invalid status.");
+    if (suspended !== "true" && suspended !== "false") {
+      throw new Error("Invalid request.");
     }
     if (userId === session.userId) {
-      throw new Error("You can't change your own account status.");
+      throw new Error("You can't suspend your own account.");
     }
 
     const user = await prisma.user.update({
       where: { id: userId },
-      data: { subscriptionStatus: status },
+      data:
+        suspended === "true"
+          ? // Bumping sessionVersion signs them out everywhere immediately.
+            { suspended: true, sessionVersion: { increment: 1 } }
+          : { suspended: false },
     });
 
     await logAdminAction(
       session,
-      "user.subscription",
-      `Set ${user.email}'s subscription to ${status}`
+      suspended === "true" ? "user.suspend" : "user.unsuspend",
+      `${suspended === "true" ? "Suspended" : "Lifted suspension on"} ${user.email}`
     );
 
     revalidatePath("/admin/users", "layout");

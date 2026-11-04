@@ -59,6 +59,11 @@ model User {
   // the current value here means that token is revoked even though its
   // signature still verifies fine.
   sessionVersion     Int                @default(1)
+  // Set by an admin's "Suspend account". A suspended user is signed out
+  // everywhere and can't sign in (password or TV pairing) or re-subscribe
+  // until an admin lifts it. Separate from subscriptionStatus, which the
+  // user controls themselves.
+  suspended          Boolean            @default(false)
   createdAt          DateTime           @default(now())
   profiles           Profile[]
   notifications      Notification[]

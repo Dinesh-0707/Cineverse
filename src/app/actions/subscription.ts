@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
-import { createSession } from "@/lib/session";
+import { createSession, getSession } from "@/lib/session";
 import { findPlan } from "@/lib/plans";
 import { findValidPromo } from "@/lib/promo";
 import { ensureReferralCode } from "@/lib/referral";
@@ -21,7 +21,10 @@ export async function generateReferralCode() {
 
 export async function validatePromoCode(code: string) {
   const promo = await findValidPromo(code);
-  if (!promo) {
+  // Your own referral code is for other people — subscribe() ignores it, so
+  // don't advertise it as valid here either.
+  const session = await getSession();
+  if (!promo || (session?.userId && promo.ownerUserId === session.userId)) {
     return { valid: false as const, message: "That code isn't valid or has expired." };
   }
   return { valid: true as const, code: promo.code, discountPercent: promo.discountPercent };
@@ -40,16 +43,30 @@ export const subscribe = withErrorReporting("subscription.subscribe", async func
     throw new Error("Invalid plan selected.");
   }
 
-  const promo =
+  let promo =
     typeof promoInput === "string" && promoInput.trim() ? await findValidPromo(promoInput) : null;
+
+  // Self-referral doesn't count.
+  if (promo && promo.ownerUserId === session.userId) promo = null;
+
+  if (promo) {
+    // Claim the redemption atomically: the WHERE re-checks the limit at
+    // update time, so two people checking out at once can't both take the
+    // last remaining use (a read-then-increment could let both through).
+    const claimed = await prisma.promoCode.updateMany({
+      where: {
+        id: promo.id,
+        active: true,
+        ...(promo.maxRedemptions ? { redemptionCount: { lt: promo.maxRedemptions } } : {}),
+      },
+      data: { redemptionCount: { increment: 1 } },
+    });
+    if (claimed.count !== 1) promo = null;
+  }
 
   let planLabel = cycle === "ANNUAL" ? `${plan.name} — Annual` : plan.name;
   if (promo) {
     planLabel += ` (${promo.code}: -${promo.discountPercent}%)`;
-    await prisma.promoCode.update({
-      where: { id: promo.id },
-      data: { redemptionCount: { increment: 1 } },
-    });
     if (promo.ownerUserId && promo.ownerUserId !== session.userId) {
       await createNotification(
         promo.ownerUserId,

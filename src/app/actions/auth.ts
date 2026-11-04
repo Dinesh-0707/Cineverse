@@ -99,6 +99,12 @@ export const login = withErrorReporting("auth.login", async function login(
     return { message: "Invalid email or password." };
   }
 
+  // Only revealed after a correct password, so it doesn't tell a stranger
+  // anything about which accounts exist.
+  if (user.suspended) {
+    return { message: "This account has been suspended. Please contact support." };
+  }
+
   await createSession({
     userId: user.id,
     role: user.role,

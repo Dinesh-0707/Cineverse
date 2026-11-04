@@ -107,23 +107,27 @@ export async function searchTitles(query: string) {
 
   await prisma.searchLog.create({ data: { query: trimmed } });
 
-  const titles = await prisma.title.findMany({ where: publishedWhere() });
-  return titles
-    .filter(
-      (t) =>
-        t.name.toLowerCase().includes(trimmed) ||
-        t.description.toLowerCase().includes(trimmed)
-    )
-    .slice(0, 30);
+  // Filter in the database rather than loading the whole catalogue into
+  // memory on every search.
+  return prisma.title.findMany({
+    where: {
+      ...publishedWhere(),
+      OR: [
+        { name: { contains: trimmed, mode: "insensitive" } },
+        { description: { contains: trimmed, mode: "insensitive" } },
+      ],
+    },
+    take: 30,
+  });
 }
 
 export async function getSearchSuggestions(query: string, limit = 6) {
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) return [];
-  const titles = await prisma.title.findMany({ where: publishedWhere() });
-  return titles
-    .filter((t) => t.name.toLowerCase().includes(trimmed))
-    .slice(0, limit);
+  return prisma.title.findMany({
+    where: { ...publishedWhere(), name: { contains: trimmed, mode: "insensitive" } },
+    take: limit,
+  });
 }
 
 export async function getTrendingSearches(limit = 6) {

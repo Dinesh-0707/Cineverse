@@ -12,8 +12,22 @@ export const verifySession = cache(async () => {
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { sessionVersion: true },
+    select: { sessionVersion: true, role: true, subscriptionStatus: true, suspended: true },
   });
+
+  // The JWT's role/subscription claims are a snapshot from when it was
+  // issued, and requireAdmin()/proxy.ts trust them. If either has since
+  // changed in the database (e.g. an admin demoted/promoted this user) the
+  // token is stale — treat it as revoked so the next sign-in issues one
+  // with the current values. The
+  // app's own flows that change these (subscribe/cancel/reactivate) re-issue
+  // the cookie in the same request, so they never trip this.
+  if (
+    user &&
+    (user.role !== session.role || user.subscriptionStatus !== session.subscriptionStatus)
+  ) {
+    redirect("/session-error");
+  }
 
   // A missing user (deleted) or a sessionVersion that no longer matches the
   // token's claim (password changed, forgot-password reset completed, or an
@@ -24,6 +38,13 @@ export const verifySession = cache(async () => {
   // would see a still-well-formed JWT and immediately bounce the visitor
   // from /login right back into the app using the same revoked session.
   if (!user || user.sessionVersion !== session.sessionVersion) {
+    redirect("/session-error");
+  }
+
+  // Suspended by an admin — no access at all until it's lifted. Login and
+  // TV pairing refuse to issue new sessions too (see actions/auth.ts and
+  // api/device/poll).
+  if (user.suspended) {
     redirect("/session-error");
   }
 

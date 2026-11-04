@@ -114,3 +114,61 @@ test("admin force-logout invalidates the target user's session", async ({ page, 
   await page.goto("/plans");
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("a suspended user is signed out and can't sign back in until the suspension is lifted", async ({
+  page,
+  browser,
+}) => {
+  const email = `e2e-suspend-${Date.now()}@example.com`;
+  const password = "originalPass123";
+
+  await page.goto("/signup");
+  await page.getByPlaceholder("Full name").fill("Suspend Test");
+  await page.getByPlaceholder("Email").fill(email);
+  await page.getByPlaceholder("Password").fill(password);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Sign Up" }).click();
+  await page.waitForURL(/\/plans/);
+
+  // A separate admin context — never the shared e2e/.auth/admin.json one.
+  const adminContext = await browser.newContext();
+  const adminPage = await adminContext.newPage();
+  await adminPage.goto("/login");
+  await adminPage.getByPlaceholder("Email").fill("admin@cineverse.com");
+  await adminPage.getByPlaceholder("Password").fill("admin1234");
+  await adminPage.getByRole("button", { name: "Sign In" }).click();
+  await adminPage.waitForURL(/\/profiles|\/browse/);
+  adminPage.on("dialog", (dialog) => dialog.accept());
+
+  const openUser = async () => {
+    await adminPage.goto(`/admin/users?q=${encodeURIComponent(email)}`);
+    await adminPage.getByRole("link", { name: "Open" }).click();
+    await expect(adminPage.getByRole("heading", { name: "Suspend Test" })).toBeVisible();
+  };
+
+  await openUser();
+  await adminPage.getByRole("button", { name: "Suspend account" }).click();
+  await expect(adminPage.getByRole("button", { name: "Lift suspension" })).toBeVisible();
+
+  // The existing session is rejected…
+  await page.goto("/plans");
+  await expect(page).toHaveURL(/\/login/);
+
+  // …and signing in again is refused, even with the right password.
+  await page.getByPlaceholder("Email").fill(email);
+  await page.getByPlaceholder("Password").fill(password);
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await expect(page.getByText("This account has been suspended")).toBeVisible();
+
+  // Lifting it lets them back in.
+  await openUser();
+  await adminPage.getByRole("button", { name: "Lift suspension" }).click();
+  await expect(adminPage.getByRole("button", { name: "Suspend account" })).toBeVisible();
+  await adminContext.close();
+
+  // Re-enter both fields: React resets a form after its action runs.
+  await page.getByPlaceholder("Email").fill(email);
+  await page.getByPlaceholder("Password").fill(password);
+  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.waitForURL(/\/plans/);
+});

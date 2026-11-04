@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   }
 
   const user = await prisma.user.findUnique({ where: { id: login.userId } });
-  if (!user) {
+  if (!user || user.suspended) {
     return NextResponse.json({ status: "expired" }, { status: 410 });
   }
 
