@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { requireAdmin } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,11 @@ const inter = Inter({
   variable: "--font-admin-sans",
   subsets: ["latin"],
 });
+
+export const metadata: Metadata = {
+  title: "Cineverse Admin",
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminLayout({
   children,

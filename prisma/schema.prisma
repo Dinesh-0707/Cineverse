@@ -71,6 +71,7 @@ model User {
   deviceLogins        DeviceLogin[]
 }
 
+
 model PasswordResetToken {
   id        String   @id @default(cuid())
   userId    String
@@ -78,6 +79,8 @@ model PasswordResetToken {
   otpHash   String
   expiresAt DateTime
   used      Boolean  @default(false)
+  // Wrong guesses allowed before the code is burned (see resetPassword).
+  attempts  Int      @default(0)
   createdAt DateTime @default(now())
 
   @@index([userId])

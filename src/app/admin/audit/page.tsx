@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { timeAgo } from "@/lib/utils";
 import StatusBadge from "@/components/admin/StatusBadge";
+import { requireAdmin } from "@/lib/dal";
 
 const ACTION_LABELS: Record<string, string> = {
   "title.create": "Title created",
@@ -14,14 +15,20 @@ const ACTION_LABELS: Record<string, string> = {
   "title.publish": "Title published",
   "title.unpublish": "Title unpublished",
   "user.forceLogout": "Forced logout",
+  "user.selfDelete": "Admin deleted own account",
   "user.role": "Role changed",
   "user.subscription": "Subscription changed",
+  "user.suspend": "Account suspended",
+  "user.unsuspend": "Suspension lifted",
   "promo.create": "Promo created",
   "promo.toggle": "Promo toggled",
   "promo.delete": "Promo deleted",
 };
 
 export default async function AdminAuditPage() {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const entries = await prisma.adminAuditLog.findMany({
     orderBy: { createdAt: "desc" },
     take: 100,

@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so the secret scan sees every commit
 
       - uses: actions/setup-node@v4
         with:
@@ -18,8 +20,16 @@ jobs:
 
       - run: npm ci
 
+      - name: Scan git for committed secrets
+        run: node scripts/scan-secrets.mjs
+
       - name: Check database connectivity
         run: npx tsx scripts/check-db.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Check Row Level Security is on for every table
+        run: npx tsx scripts/enable-rls.ts --check
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 

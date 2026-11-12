@@ -61,6 +61,21 @@ export default async function SearchPage({
             <TitleCard key={title.id} title={title} />
           ))}
         </div>
+
+        {q && results.length === 0 && (
+          <div className="mt-12 text-center">
+            <p className="text-lg font-semibold">Nothing found for &ldquo;{q}&rdquo;</p>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
+              Check the spelling, try a shorter word, or search by a title, actor or genre.
+            </p>
+            <Link
+              href="/browse"
+              className="cv-gradient-bg mt-6 inline-block rounded-md px-6 py-2.5 text-sm font-semibold text-black"
+            >
+              Browse everything
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );

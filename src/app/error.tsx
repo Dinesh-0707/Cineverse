@@ -24,6 +24,9 @@ export default function Error({
       <p className="max-w-md text-sm text-foreground/70">
         This has been reported. Try again, or head back to browsing.
       </p>
+      {error.digest && (
+        <p className="font-mono text-xs text-foreground/50">Reference: {error.digest}</p>
+      )}
       <div className="flex gap-3">
         <button
           onClick={reset}

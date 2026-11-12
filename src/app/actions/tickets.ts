@@ -5,29 +5,16 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentProfile, verifySession } from "@/lib/dal";
+import { TICKET_PRICE, TICKET_VALID_HOURS, isShowtimeBookable } from "@/lib/tickets";
+import { isValidSeatLabel } from "@/lib/seats";
 import { isVisibleToViewer } from "@/lib/catalog";
-import {
-  TICKET_PRICE,
-  TICKET_VALID_HOURS,
-  isShowtimeBookable,
-  isValidSeatLabel,
-} from "@/lib/tickets";
 import { createNotification } from "@/lib/notifications";
 import { reportError, withErrorReporting } from "@/lib/monitoring";
-
-// Theatre tickets are for theatre-release titles that are live for viewers
-// — not drafts, not regular catalogue titles. Admins may preview anything.
-function canTicketTitle(
-  title: { theatreRelease: boolean; status: string; releaseAt: Date },
-  role: string
-) {
-  return title.theatreRelease && (isVisibleToViewer(title) || role === "ADMIN");
-}
 
 export async function bookShowtimeTicket(formData: FormData) {
   const session = await verifySession();
   const profile = await getCurrentProfile();
-  // Mirrors the tickets page, which kids profiles can't reach.
+  // Tickets are a purchase: not available to a Kids profile.
   if (profile.isKids) redirect("/browse");
 
   const showtimeId = formData.get("showtimeId");
@@ -39,25 +26,18 @@ export async function bookShowtimeTicket(formData: FormData) {
 
   const showtime = await prisma.showtime.findUnique({
     where: { id: showtimeId },
-    include: {
-      title: {
-        select: { name: true, slug: true, theatreRelease: true, status: true, releaseAt: true },
-      },
-    },
+    include: { title: { select: { name: true, slug: true, theatreRelease: true, status: true, releaseAt: true } } },
   });
-  if (!showtime || !canTicketTitle(showtime.title, session.role)) {
+  if (!showtime) throw new Error("Showtime not found.");
+  // Everything below comes from the database, not the form: the page address we
+  // send people back to, whether the title is really on sale, and the seat.
+  const slug = showtime.title.slug;
+  if (!showtime.title.theatreRelease || !isVisibleToViewer(showtime.title)) {
     throw new Error("Showtime not found.");
   }
-
-  // Redirect back using the slug from the database, never the one the form
-  // submitted.
-  const slug = showtime.title.slug;
-
   if (!isShowtimeBookable(showtime.startsAt)) {
     redirect(`/theatre/${slug}/tickets?error=showtime-closed`);
   }
-  // Only seats that exist on this showtime's seat map — otherwise a crafted
-  // request could book "Z99" and oversell the screen past totalSeats.
   if (!isValidSeatLabel(showtime.totalSeats, seatLabel)) {
     redirect(`/theatre/${slug}/tickets?showtime=${showtime.id}&error=booking-failed`);
   }
@@ -105,6 +85,7 @@ export const buyInstantTicket = withErrorReporting(
   async function buyInstantTicket(formData: FormData) {
     const session = await verifySession();
     const profile = await getCurrentProfile();
+    // Tickets are a purchase: not available to a Kids profile.
     if (profile.isKids) redirect("/browse");
 
     const titleId = formData.get("titleId");
@@ -112,12 +93,15 @@ export const buyInstantTicket = withErrorReporting(
       throw new Error("Invalid ticket request.");
     }
 
+    // The id is a hidden form field, so anyone can change it: only a live
+    // Theatre title can be bought, and the page we return to comes from the
+    // database rather than from the form.
     const title = await prisma.title.findUnique({
       where: { id: titleId },
       select: { id: true, name: true, slug: true, theatreRelease: true, status: true, releaseAt: true },
     });
-    if (!title || !canTicketTitle(title, session.role)) {
-      throw new Error("Title not found.");
+    if (!title || !title.theatreRelease || !isVisibleToViewer(title)) {
+      throw new Error("Invalid ticket request.");
     }
 
     const validFrom = new Date();

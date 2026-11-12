@@ -4,10 +4,12 @@ import { getCurrentProfile, getCurrentUser } from "@/lib/dal";
 import { getRecentlyWatched } from "@/lib/catalog";
 import { formatDuration, timeAgo } from "@/lib/utils";
 import Navbar from "@/components/Navbar";
+import { redirect } from "next/navigation";
 
 export default async function HistoryPage() {
   const user = await getCurrentUser();
   const profile = await getCurrentProfile();
+  if (profile.isKids) redirect("/browse");
   const history = await getRecentlyWatched(profile.id);
 
   return (

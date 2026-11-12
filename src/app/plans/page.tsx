@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { verifySession } from "@/lib/dal";
+import { blockKidsProfile } from "@/lib/kids";
 import { PLANS } from "@/lib/plans";
 import PlansGrid from "@/components/PlansGrid";
 
 export default async function PlansPage() {
   await verifySession();
+  // Choosing or changing a plan is for the account holder, not a Kids profile.
+  await blockKidsProfile();
 
   return (
     <div className="min-h-screen px-6 py-16 sm:px-12">

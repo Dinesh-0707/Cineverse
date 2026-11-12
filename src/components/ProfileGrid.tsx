@@ -112,7 +112,7 @@ function AddProfileForm({ onDone }: { onDone: () => void }) {
           <input
             name="name"
             placeholder="Profile name"
-            className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+            className="w-full rounded-md border border-border bg-background px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
           />
           {state && "errors" in state && state.errors?.name && (
             <p className="mt-1 text-xs text-accent">{state.errors.name[0]}</p>

@@ -7,10 +7,14 @@ import ContentEditor from "@/components/admin/ContentEditor";
 import ConfirmForm from "@/components/admin/ConfirmForm";
 import StatusBadge from "@/components/admin/StatusBadge";
 import { deleteContent, setContentStatus } from "@/app/actions/admin";
+import { requireAdmin } from "@/lib/dal";
 
 export default async function ContentDetailPage({
   params,
 }: PageProps<"/admin/contents/[category]/[id]">) {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const { category: slug, id } = await params;
   const category = categoryBySlug(slug);
   if (!category) notFound();

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { verifySession } from "@/lib/dal";
+import { requireAdmin } from "@/lib/dal";
 import { adminPath } from "@/lib/admin-path";
 import ConfirmForm from "@/components/admin/ConfirmForm";
 import StatusBadge from "@/components/admin/StatusBadge";
@@ -10,7 +10,7 @@ import { forceLogoutUser, setUserSuspended, toggleUserRole } from "@/app/actions
 export default async function AdminUserDetailPage({ params }: PageProps<"/admin/users/[id]">) {
   const { id } = await params;
   const [session, user, base] = await Promise.all([
-    verifySession(),
+    requireAdmin(),
     prisma.user.findUnique({
       where: { id },
       select: {

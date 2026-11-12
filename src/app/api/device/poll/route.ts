@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/session";
 import { hashPollToken } from "@/lib/device-code";
+import { getClientIp } from "@/lib/client-ip";
+import { checkPollRateLimit } from "@/lib/rate-limit";
 
 // Polled by the TV while it shows its pairing code. Unauthenticated by
 // design — the 256-bit poll token *is* the credential, and only its hash is
@@ -13,6 +15,14 @@ import { hashPollToken } from "@/lib/device-code";
 // NOTE: src/proxy.ts's matcher excludes "/api/*", so nothing there guards
 // this route — the token check below is the only gate.
 export async function POST(request: Request) {
+  // Generous (a TV polls every few seconds, and several can share one
+  // home or office IP) but not unlimited. Answering "pending" keeps the TV
+  // polling instead of showing an error.
+  const { success } = await checkPollRateLimit(`device-poll:${await getClientIp()}`);
+  if (!success) {
+    return NextResponse.json({ status: "pending" }, { status: 429, headers: { "Retry-After": "10" } });
+  }
+
   let pollToken: unknown;
   try {
     pollToken = (await request.json())?.pollToken;

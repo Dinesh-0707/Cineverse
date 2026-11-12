@@ -9,7 +9,7 @@ import { adminPath } from "@/lib/admin-path";
 import { slugify } from "@/lib/utils";
 import { categoryByValue } from "@/lib/content-categories";
 import { logAdminAction } from "@/lib/audit";
-import { reportError, withErrorReporting } from "@/lib/monitoring";
+import { ActionError, reportError, withActionResult, withErrorReporting } from "@/lib/monitoring";
 import {
   backdropUrlFor,
   personPhotoUrlFor,
@@ -335,7 +335,7 @@ export const createGenre = withErrorReporting(
   }
 );
 
-export const deleteGenre = withErrorReporting(
+export const deleteGenre = withActionResult(
   "admin.genre.delete",
   async function deleteGenre(formData: FormData) {
     const session = await requireAdmin();
@@ -347,7 +347,7 @@ export const deleteGenre = withErrorReporting(
     // Genres screen disables the button; this is the server-side guarantee.
     const inUse = await prisma.titleGenre.count({ where: { genreId } });
     if (inUse > 0) {
-      throw new Error("That genre is still used by titles. Remove it from them first.");
+      throw new ActionError("That genre is still used by titles. Remove it from them first.");
     }
 
     const genre = await prisma.genre.delete({ where: { id: genreId } });
@@ -359,24 +359,24 @@ export const deleteGenre = withErrorReporting(
   }
 );
 
-export const toggleUserRole = withErrorReporting(
+export const toggleUserRole = withActionResult(
   "admin.user.role",
   async function toggleUserRole(formData: FormData) {
     const session = await requireAdmin();
     const userId = formData.get("userId");
     if (typeof userId !== "string") throw new Error("Invalid user.");
     if (userId === session.userId) {
-      throw new Error("You can't change your own role.");
+      throw new ActionError("You can't change your own role.");
     }
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new Error("User not found.");
+    if (!user) throw new ActionError("User not found.");
 
     const newRole = user.role === "ADMIN" ? "USER" : "ADMIN";
+    // Bumping sessionVersion signs them out everywhere, so the new role
+    // applies from their next sign-in and old sessions can't linger.
     await prisma.user.update({
       where: { id: userId },
-      // Bump sessionVersion so the user's existing sessions (whose JWT still
-      // carries the old role) stop working immediately.
       data: { role: newRole, sessionVersion: { increment: 1 } },
     });
 
@@ -390,7 +390,7 @@ export const toggleUserRole = withErrorReporting(
 // user can't sign in, pair a TV or re-subscribe until an admin lifts it (see
 // verifySession in src/lib/dal.ts, login in actions/auth.ts, and
 // api/device/poll).
-export const setUserSuspended = withErrorReporting(
+export const setUserSuspended = withActionResult(
   "admin.user.suspend",
   async function setUserSuspended(formData: FormData) {
     const session = await requireAdmin();
@@ -401,9 +401,11 @@ export const setUserSuspended = withErrorReporting(
       throw new Error("Invalid request.");
     }
     if (userId === session.userId) {
-      throw new Error("You can't suspend your own account.");
+      throw new ActionError("You can't suspend your own account.");
     }
 
+    const exists = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!exists) throw new ActionError("User not found.");
     const user = await prisma.user.update({
       where: { id: userId },
       data:
@@ -423,7 +425,7 @@ export const setUserSuspended = withErrorReporting(
   }
 );
 
-export const forceLogoutUser = withErrorReporting(
+export const forceLogoutUser = withActionResult(
   "admin.user.forceLogout",
   async function forceLogoutUser(formData: FormData) {
     const session = await requireAdmin();
@@ -433,6 +435,8 @@ export const forceLogoutUser = withErrorReporting(
     // Bumping sessionVersion revokes every session this user currently
     // holds, anywhere — their next request with an existing cookie will be
     // treated as logged out (see verifySession in src/lib/dal.ts).
+    const exists = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!exists) throw new ActionError("User not found.");
     const user = await prisma.user.update({
       where: { id: userId },
       data: { sessionVersion: { increment: 1 } },
@@ -483,7 +487,7 @@ export const createPromoCode = withErrorReporting(
   }
 );
 
-export const togglePromoActive = withErrorReporting(
+export const togglePromoActive = withActionResult(
   "admin.promo.toggle",
   async function togglePromoActive(formData: FormData) {
     const session = await requireAdmin();
@@ -491,7 +495,7 @@ export const togglePromoActive = withErrorReporting(
     if (typeof promoId !== "string") throw new Error("Invalid promo code.");
 
     const promo = await prisma.promoCode.findUnique({ where: { id: promoId } });
-    if (!promo) throw new Error("Promo code not found.");
+    if (!promo) throw new ActionError("Promo code not found.");
 
     await prisma.promoCode.update({
       where: { id: promoId },
@@ -541,6 +545,10 @@ export const createShowtime = withErrorReporting(
 
     if (!validatedFields.success) {
       return { errors: validatedFields.error.flatten().fieldErrors };
+    }
+
+    if (validatedFields.data.startsAt.getTime() <= Date.now()) {
+      return { errors: { startsAt: ["Pick a time in the future."] } };
     }
 
     await prisma.showtime.create({
@@ -723,7 +731,15 @@ export const updateCollectionTitles = withErrorReporting(
   "admin.collection.titles",
   async function updateCollectionTitles(collectionId: string, formData: FormData) {
     const session = await requireAdmin();
-    const titleIds = formData.getAll("titleIds").map(String);
+    // Only real titles, each once, and a sane number: the ids come from the form.
+    const requested = [...new Set(formData.getAll("titleIds").map(String))].slice(0, 200);
+    const [collection, existing] = await Promise.all([
+      prisma.collection.findUnique({ where: { id: collectionId }, select: { id: true } }),
+      prisma.title.findMany({ where: { id: { in: requested } }, select: { id: true } }),
+    ]);
+    if (!collection) throw new ActionError("That collection no longer exists.");
+    const known = new Set(existing.map((t) => t.id));
+    const titleIds = requested.filter((id) => known.has(id));
 
     await prisma.$transaction([
       prisma.collectionTitle.deleteMany({ where: { collectionId } }),
@@ -903,7 +919,7 @@ export const createContent = withErrorReporting(
 // direct links all check both), so publishing a title that still has a
 // future release date moves that date to now — "Publish" means live now.
 // Unpublishing only flips the status and leaves the release date alone.
-export const setContentStatus = withErrorReporting(
+export const setContentStatus = withActionResult(
   "admin.content.status",
   async function setContentStatus(titleId: string, formData: FormData) {
     const session = await requireAdmin();
@@ -913,7 +929,7 @@ export const setContentStatus = withErrorReporting(
       where: { id: titleId },
       select: { name: true, releaseAt: true },
     });
-    if (!title) throw new Error("That title no longer exists.");
+    if (!title) throw new ActionError("That title no longer exists.");
 
     const now = new Date();
     await prisma.title.update({
@@ -987,7 +1003,7 @@ export const renameGenre = withErrorReporting(
 // Permanent. Viewing history, ratings, list entries and episodes go with the
 // title (they cascade), so the detail screen asks twice as loudly as it does
 // for Unpublish, which is the reversible way to hide something.
-export const deleteContent = withErrorReporting(
+export const deleteContent = withActionResult(
   "admin.content.delete",
   async function deleteContent(titleId: string) {
     const session = await requireAdmin();
@@ -996,7 +1012,7 @@ export const deleteContent = withErrorReporting(
       where: { id: titleId },
       select: { name: true, category: true },
     });
-    if (!title) throw new Error("That title no longer exists.");
+    if (!title) throw new ActionError("That title no longer exists.");
 
     await prisma.title.delete({ where: { id: titleId } });
     await logAdminAction(session, "title.delete", `Deleted "${title.name}"`);

@@ -59,6 +59,11 @@ export default function UploadNewForm({ genres }: { genres: { id: string; name: 
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-[var(--admin-text-secondary)]">Genre</legend>
+        {genres.length === 0 && (
+          <p className="text-sm text-[var(--admin-text-secondary)]">
+            No genres yet. Add one under Genres in the sidebar, then come back.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           {genres.map((g) => (
             <label

@@ -3,11 +3,17 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getSession, getProfileId } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
+import { isSessionRevoked } from "@/lib/session-revocation";
 
 export const verifySession = cache(async () => {
   const session = await getSession();
   if (!session?.userId) {
     redirect("/login");
+  }
+
+  // Signed out earlier (the cookie was copied before then): refuse it.
+  if (session.jti && (await isSessionRevoked(session.jti))) {
+    redirect("/session-error");
   }
 
   const user = await prisma.user.findUnique({
@@ -48,7 +54,12 @@ export const verifySession = cache(async () => {
     redirect("/session-error");
   }
 
-  return session;
+  // Trust the database over the cookie's snapshot of role/subscription.
+  return {
+    ...session,
+    role: user.role,
+    subscriptionStatus: user.subscriptionStatus,
+  };
 });
 
 export const getCurrentUser = cache(async () => {
@@ -85,6 +96,7 @@ export const getCurrentProfile = cache(async () => {
   return profile;
 });
 
+// Every admin page, action and API route.
 export async function requireAdmin() {
   const session = await verifySession();
   if (session.role !== "ADMIN") {

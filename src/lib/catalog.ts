@@ -83,12 +83,18 @@ export async function getTitleBySlug(slug: string) {
   });
 }
 
-export async function getPersonWithCredits(personId: string) {
+export async function getPersonWithCredits(personId: string, options: { kidsOnly?: boolean } = {}) {
   const person = await prisma.person.findUnique({ where: { id: personId } });
   if (!person) return null;
 
   const credits = await prisma.titleCast.findMany({
-    where: { personId, title: publishedWhere() },
+    where: {
+      personId,
+      title: {
+        ...publishedWhere(),
+        ...(options.kidsOnly ? { genres: { some: { genre: { name: "Kids" } } } } : {}),
+      },
+    },
     include: { title: true },
     distinct: ["titleId"],
     orderBy: { title: { releaseYear: "desc" } },
@@ -125,7 +131,8 @@ export async function getSearchSuggestions(query: string, limit = 6) {
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) return [];
   return prisma.title.findMany({
-    where: { ...publishedWhere(), name: { contains: trimmed, mode: "insensitive" } },
+    where: { AND: [publishedWhere(), { name: { contains: trimmed, mode: "insensitive" } }] },
+    orderBy: { name: "asc" },
     take: limit,
   });
 }

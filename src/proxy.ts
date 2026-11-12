@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getSession, getProfileId } from "@/lib/session";
+import { httpsRedirectUrl } from "@/lib/https";
 import {
   ADMIN_SUBDOMAIN_HEADER,
   getAdminHostname,
@@ -14,13 +15,24 @@ import {
 // be blocked on plan status.
 const AUTH_ONLY_ROUTES = ["/plans", "/activate"];
 const SUBSCRIPTION_ROUTES = ["/profiles", "/account"];
-const PROFILE_REQUIRED_PREFIXES = ["/browse", "/watch", "/theatre"];
+const PROFILE_REQUIRED_PREFIXES = ["/browse", "/watch", "/theatre", "/title", "/person"];
 // /tv is the signed-out device's pairing screen, so a device that's already
 // signed in has no reason to be there.
 const AUTH_PAGES = ["/login", "/signup", "/tv"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Never serve anything over plain http: send it to the https address first.
+  const secureUrl = httpsRedirectUrl({
+    forwardedProto: request.headers.get("x-forwarded-proto"),
+    host: request.headers.get("host"),
+    pathname,
+    search: request.nextUrl.search,
+    production: process.env.NODE_ENV === "production",
+  });
+  if (secureUrl) return NextResponse.redirect(secureUrl, 308);
+
   // Deliberately the Host header, not request.nextUrl.hostname — the
   // latter reflects the server's own address (e.g. "localhost"), not the
   // virtual host the client actually requested, so it can never match a
@@ -114,6 +126,6 @@ export async function proxy(request: NextRequest) {
 // it will NOT inherit protection from this file.
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|gif|webp)$).*)",
+    "/((?!api|monitoring|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|gif|webp)$).*)",
   ],
 };

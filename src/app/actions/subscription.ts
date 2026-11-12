@@ -6,13 +6,18 @@ import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/dal";
 import { createSession, getSession } from "@/lib/session";
 import { findPlan } from "@/lib/plans";
-import { findValidPromo } from "@/lib/promo";
+import { findValidPromo, redeemPromo } from "@/lib/promo";
 import { ensureReferralCode } from "@/lib/referral";
 import { createNotification } from "@/lib/notifications";
 import { withErrorReporting } from "@/lib/monitoring";
+import { blockKidsProfile } from "@/lib/kids";
+import { getClientIp } from "@/lib/client-ip";
+import { checkPublicRateLimit } from "@/lib/rate-limit";
 
 export async function generateReferralCode() {
   const session = await verifySession();
+  // Plans, billing and referrals belong to the account holder, never a Kids profile.
+  await blockKidsProfile();
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
   if (!user) throw new Error("User not found.");
   await ensureReferralCode(user.id, user.email);
@@ -20,6 +25,15 @@ export async function generateReferralCode() {
 }
 
 export async function validatePromoCode(code: string) {
+  if (typeof code !== "string" || code.length > 40) {
+    return { valid: false as const, message: "That code isn't valid or has expired." };
+  }
+  // Callable by anyone, and a valid answer reveals a real discount code, so
+  // guessing codes has to be slow.
+  const { success } = await checkPublicRateLimit(`promo:${await getClientIp()}`);
+  if (!success) {
+    return { valid: false as const, message: "Too many attempts. Please wait a minute and try again." };
+  }
   const promo = await findValidPromo(code);
   // Your own referral code is for other people — subscribe() ignores it, so
   // don't advertise it as valid here either.
@@ -34,6 +48,8 @@ export const subscribe = withErrorReporting("subscription.subscribe", async func
   formData: FormData
 ) {
   const session = await verifySession();
+  // Plans, billing and referrals belong to the account holder, never a Kids profile.
+  await blockKidsProfile();
   const planId = formData.get("plan");
   const cycle = formData.get("cycle") === "ANNUAL" ? "ANNUAL" : "MONTHLY";
   const promoInput = formData.get("promoCode");
@@ -44,25 +60,22 @@ export const subscribe = withErrorReporting("subscription.subscribe", async func
   }
 
   let promo =
-    typeof promoInput === "string" && promoInput.trim() ? await findValidPromo(promoInput) : null;
+    typeof promoInput === "string" && promoInput.trim().length <= 40 && promoInput.trim()
+      ? await findValidPromo(promoInput)
+      : null;
 
-  // Self-referral doesn't count.
-  if (promo && promo.ownerUserId === session.userId) promo = null;
-
+  // A promo code is a one-time discount for someone else's referral: you can't
+  // use your own code, can't stack a second code on an account that already used
+  // one, and can't re-submit this form to keep using it up.
   if (promo) {
-    // Claim the redemption atomically: the WHERE re-checks the limit at
-    // update time, so two people checking out at once can't both take the
-    // last remaining use (a read-then-increment could let both through).
-    const claimed = await prisma.promoCode.updateMany({
-      where: {
-        id: promo.id,
-        active: true,
-        ...(promo.maxRedemptions ? { redemptionCount: { lt: promo.maxRedemptions } } : {}),
-      },
-      data: { redemptionCount: { increment: 1 } },
+    const me = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { appliedPromoCode: true },
     });
-    if (claimed.count !== 1) promo = null;
+    if (promo.ownerUserId === session.userId || me?.appliedPromoCode) promo = null;
   }
+  // Take the redemption atomically; if the limit was just reached, no discount.
+  if (promo && !(await redeemPromo(promo.id))) promo = null;
 
   let planLabel = cycle === "ANNUAL" ? `${plan.name} — Annual` : plan.name;
   if (promo) {
@@ -101,6 +114,8 @@ export const cancelSubscription = withErrorReporting(
   "subscription.cancel",
   async function cancelSubscription() {
     const session = await verifySession();
+    // Plans, billing and referrals belong to the account holder, never a Kids profile.
+    await blockKidsProfile();
 
     const user = await prisma.user.update({
       where: { id: session.userId },
@@ -122,6 +137,8 @@ export const reactivateSubscription = withErrorReporting(
   "subscription.reactivate",
   async function reactivateSubscription() {
   const session = await verifySession();
+  // Plans, billing and referrals belong to the account holder, never a Kids profile.
+  await blockKidsProfile();
 
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
   if (!user) throw new Error("User not found.");

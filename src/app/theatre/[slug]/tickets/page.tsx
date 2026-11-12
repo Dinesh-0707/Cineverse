@@ -12,6 +12,7 @@ import {
 } from "@/lib/tickets";
 import { buyInstantTicket } from "@/app/actions/tickets";
 import Navbar from "@/components/Navbar";
+import SubmitButton from "@/components/SubmitButton";
 import SeatPicker from "@/components/SeatPicker";
 
 export default async function TicketsPage({
@@ -31,6 +32,7 @@ export default async function TicketsPage({
   if (profile.isKids) redirect("/browse");
 
   const title = await getTitleBySlug(slug);
+  // A draft or not-yet-released theatre title must not leak its showtimes or seat map.
   if (!title || !title.theatreRelease) notFound();
   if (!isVisibleToViewer(title) && user.role !== "ADMIN") notFound();
 
@@ -171,12 +173,12 @@ export default async function TicketsPage({
                   <input type="hidden" name="titleId" value={title.id} />
                   <input type="hidden" name="slug" value={title.slug} />
                   <span className="text-lg font-semibold">${TICKET_PRICE.toFixed(2)}</span>
-                  <button
-                    type="submit"
+                  <SubmitButton
+                    pendingLabel="Buying…"
                     className="cv-gradient-bg rounded-md px-6 py-2.5 text-sm font-semibold text-black"
                   >
                     Buy Instant Ticket
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             </div>

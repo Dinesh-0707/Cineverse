@@ -8,10 +8,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:push": "prisma db push",
+    "db:push": "prisma db push && tsx scripts/enable-rls.ts",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "db:rls": "tsx scripts/enable-rls.ts",
+    "db:rls:check": "tsx scripts/enable-rls.ts --check"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",

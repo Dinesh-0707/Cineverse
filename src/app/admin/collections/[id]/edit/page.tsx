@@ -1,10 +1,14 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import CollectionTitlesForm from "@/components/admin/CollectionTitlesForm";
+import { requireAdmin } from "@/lib/dal";
 
 export default async function EditCollectionPage({
   params,
 }: PageProps<"/admin/collections/[id]/edit">) {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const { id } = await params;
 
   const [collection, titles] = await Promise.all([

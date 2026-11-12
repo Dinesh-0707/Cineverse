@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isKidsSafeTitle } from "@/lib/kids";
 import { getCurrentProfile, getCurrentUser } from "@/lib/dal";
 import {
   getMyReview,
@@ -27,6 +28,8 @@ export default async function TitleDetailPage({
   const title = await getTitleBySlug(slug);
   if (!title) notFound();
   if (!isVisibleToViewer(title) && user.role !== "ADMIN") notFound();
+  // A Kids profile can only open Kids titles, even if it types the address.
+  if (profile.isKids && !isKidsSafeTitle(title)) notFound();
 
   const [inList, reviews, myReview, canWatch] = await Promise.all([
     isInMyList(profile.id, title.id),
@@ -183,6 +186,10 @@ export default async function TitleDetailPage({
             initialRating={myReview?.rating}
             initialComment={myReview?.comment}
           />
+
+          {reviews.length === 0 && (
+            <p className="mt-4 text-sm text-muted">No reviews yet. Be the first to rate this title.</p>
+          )}
 
           {reviews.length > 0 && (
             <div className="mt-6 flex flex-col gap-4">

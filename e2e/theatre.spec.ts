@@ -3,11 +3,15 @@ import { test, expect } from "@playwright/test";
 test("buying an instant Theatre ticket grants immediate playback access", async ({ page }) => {
   await page.goto("/theatre/frostline/tickets");
 
-  const alreadyHasAccess = await page.getByRole("link", { name: "▶ Play Now" }).isVisible().catch(() => false);
-  if (alreadyHasAccess) {
-    await page.getByRole("link", { name: "▶ Play Now" }).click();
+  // The page streams in behind a loading screen, so wait for whichever of
+  // the two states actually renders instead of checking once.
+  const playNow = page.getByRole("link", { name: "▶ Play Now" });
+  const buyNow = page.getByRole("button", { name: "Buy Instant Ticket" });
+  await playNow.or(buyNow).waitFor();
+  if (await playNow.isVisible()) {
+    await playNow.click();
   } else {
-    await page.getByRole("button", { name: "Buy Instant Ticket" }).click();
+    await buyNow.click();
   }
 
   await page.waitForURL(/\/watch\/frostline/);

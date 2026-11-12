@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { adminPath } from "@/lib/admin-path";
 import StatusBadge from "@/components/admin/StatusBadge";
+import { requireAdmin } from "@/lib/dal";
 
 const SORTABLE_COLUMNS = {
   name: "name",
@@ -18,6 +19,9 @@ function isSortKey(value: string | undefined): value is SortKey {
 export default async function AdminTitlesPage({
   searchParams,
 }: PageProps<"/admin/titles">) {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const params = await searchParams;
   const sortParam = typeof params.sort === "string" ? params.sort : undefined;
   const dirParam = typeof params.dir === "string" ? params.dir : undefined;

@@ -1,11 +1,11 @@
 import "dotenv/config";
-import bcrypt from "bcryptjs";
 import { neonConfig } from "@neondatabase/serverless";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { PrismaPg } from "@prisma/adapter-pg";
 import ws from "ws";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { slugify } from "../src/lib/utils";
+import { hashPassword } from "../src/lib/passwords";
 import {
   posterUrlFor,
   backdropUrlFor,
@@ -285,7 +285,7 @@ async function main() {
     });
   }
 
-  const adminPasswordHash = await bcrypt.hash("admin1234", 10);
+  const adminPasswordHash = await hashPassword("admin1234");
   const admin = await prisma.user.upsert({
     where: { email: "admin@cineverse.com" },
     update: {},
@@ -309,7 +309,7 @@ async function main() {
     },
   });
 
-  const demoPasswordHash = await bcrypt.hash("demo1234", 10);
+  const demoPasswordHash = await hashPassword("demo1234");
   const demo = await prisma.user.upsert({
     where: { email: "demo@cineverse.com" },
     update: {},

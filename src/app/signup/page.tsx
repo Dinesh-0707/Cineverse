@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { signup } from "@/app/actions/auth";
+import BotTrap from "@/components/BotTrap";
+import TurnstileWidget from "@/components/TurnstileWidget";
 
 export default function SignupPage() {
   const [state, action, pending] = useActionState(signup, undefined);
@@ -16,13 +18,16 @@ export default function SignupPage() {
         </Link>
         <div className="rounded-lg border border-border bg-surface p-8">
           <h1 className="mb-6 text-2xl font-semibold">Create your account</h1>
-          <form action={action} className="flex flex-col gap-4">
+          <form action={action} className="relative flex flex-col gap-4">
+            <BotTrap />
             <div>
               <input
                 id="name"
                 name="name"
+                autoComplete="name"
+                maxLength={60}
                 placeholder="Full name"
-                className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+                className="w-full rounded-md border border-border bg-background px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
               />
               {state?.errors?.name && (
                 <p className="mt-1 text-xs text-accent">{state.errors.name[0]}</p>
@@ -33,8 +38,10 @@ export default function SignupPage() {
                 id="email"
                 name="email"
                 type="email"
+                autoComplete="email"
+                maxLength={254}
                 placeholder="Email"
-                className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+                className="w-full rounded-md border border-border bg-background px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
               />
               {state?.errors?.email && (
                 <p className="mt-1 text-xs text-accent">{state.errors.email[0]}</p>
@@ -45,8 +52,10 @@ export default function SignupPage() {
                 id="password"
                 name="password"
                 type="password"
+                autoComplete="new-password"
+                maxLength={72}
                 placeholder="Password"
-                className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+                className="w-full rounded-md border border-border bg-background px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
               />
               {state?.errors?.password && (
                 <p className="mt-1 text-xs text-accent">{state.errors.password[0]}</p>
@@ -75,6 +84,7 @@ export default function SignupPage() {
                 <p className="mt-1 text-xs text-accent">{state.errors.agreeToTerms[0]}</p>
               )}
             </div>
+            <TurnstileWidget resetKey={state} />
             {state?.message && (
               <p className="rounded-md bg-accent/10 px-3 py-2 text-sm text-accent">
                 {state.message}

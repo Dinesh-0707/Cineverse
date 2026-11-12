@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { requestPasswordReset, resetPassword } from "@/app/actions/auth";
+import BotTrap from "@/components/BotTrap";
+import TurnstileWidget from "@/components/TurnstileWidget";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -42,20 +44,27 @@ export default function ForgotPasswordPage() {
                 Enter your account email and we&apos;ll send you a 6-digit code to reset your
                 password.
               </p>
-              <form action={requestAction} className="flex flex-col gap-4">
+              <form action={requestAction} className="relative flex flex-col gap-4">
+                <BotTrap />
                 <div>
                   <input
                     name="email"
                     type="email"
+                    autoComplete="email"
+                    maxLength={254}
                     placeholder="Email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+                    className="w-full rounded-md border border-border bg-background px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
                   />
                   {requestState?.errors?.email && (
                     <p className="mt-1 text-xs text-accent">{requestState.errors.email[0]}</p>
                   )}
                 </div>
+                <TurnstileWidget resetKey={requestState} />
+                {requestState?.message && !requestState.sent && (
+                  <p role="alert" className="text-xs text-accent">{requestState.message}</p>
+                )}
                 <button
                   type="submit"
                   disabled={requestPending}
@@ -75,6 +84,7 @@ export default function ForgotPasswordPage() {
                   <input
                     name="otp"
                     inputMode="numeric"
+                    autoComplete="one-time-code"
                     maxLength={6}
                     placeholder="6-digit code"
                     className="w-full rounded-md border border-border bg-background px-4 py-3 text-center text-lg tracking-[0.5em] outline-none focus:border-accent"
@@ -87,8 +97,10 @@ export default function ForgotPasswordPage() {
                   <input
                     name="newPassword"
                     type="password"
+                    autoComplete="new-password"
+                    maxLength={72}
                     placeholder="New password"
-                    className="w-full rounded-md border border-border bg-background px-4 py-3 text-sm outline-none focus:border-accent"
+                    className="w-full rounded-md border border-border bg-background px-4 py-3 text-base outline-none focus:border-accent sm:text-sm"
                   />
                   {resetState?.errors?.newPassword && (
                     <p className="mt-1 text-xs text-accent">{resetState.errors.newPassword[0]}</p>

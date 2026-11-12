@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { bookShowtimeTicket } from "@/app/actions/tickets";
+import SubmitButton from "@/components/SubmitButton";
 
 export default function SeatPicker({
   showtimeId,
@@ -88,13 +89,13 @@ export default function SeatPicker({
         </div>
       </div>
 
-      <button
-        type="submit"
+      <SubmitButton
         disabled={!selected}
-        className="cv-gradient-bg mt-4 w-full rounded-md py-3 text-sm font-semibold text-black disabled:opacity-40"
+        pendingLabel="Booking…"
+        className="cv-gradient-bg mt-4 w-full rounded-md py-3 text-sm font-semibold text-black"
       >
         Confirm Booking
-      </button>
+      </SubmitButton>
     </form>
   );
 }

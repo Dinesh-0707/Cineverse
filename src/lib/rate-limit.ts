@@ -1,7 +1,7 @@
 import "server-only";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
-import * as Sentry from "@sentry/nextjs";
+import { reportError } from "@/lib/monitoring";
 
 const redis =
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
@@ -11,39 +11,69 @@ const redis =
       })
     : null;
 
-// 5 attempts per 60s per identifier (IP, or IP+email for extra precision).
-// Shared across login and signup — both are brute-force/spam surfaces.
-const authRatelimit = redis
-  ? new Ratelimit({
-      redis,
-      limiter: Ratelimit.slidingWindow(5, "60 s"),
-      prefix: "cineverse:auth",
-    })
-  : null;
-
-let warnedUnconfigured = false;
-
-// Failing open is fine for local dev and CI, but in production it means
-// login/signup/password-reset have no brute-force protection at all — so
-// say so loudly (server logs + Sentry), once per server instance. Gated on
-// VERCEL_ENV like src/lib/admin-routing.ts, since NODE_ENV is "production"
-// for preview builds and CI's `next start` too.
-function warnIfUnconfiguredInProduction() {
-  if (warnedUnconfigured || process.env.VERCEL_ENV !== "production") return;
-  warnedUnconfigured = true;
-  const message =
-    "Auth rate limiting is DISABLED in production: UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not set. Login, signup and password reset have no brute-force protection.";
-  console.error(message);
-  Sentry.captureMessage(message, "error");
+if (!redis && process.env.VERCEL_ENV === "production") {
+  console.error("Rate limiting is OFF in production: UPSTASH_REDIS_REST_URL/TOKEN are not set.");
 }
 
-export async function checkAuthRateLimit(identifier: string) {
-  // No Redis configured (e.g. local dev without Upstash env vars) — fail
-  // open rather than block auth entirely.
-  if (!authRatelimit) {
-    warnIfUnconfiguredInProduction();
-    return { success: true as const };
-  }
+function limiter(prefix: string, tokens: number, window: `${number} ${"s" | "m" | "h"}`) {
+  return redis
+    ? new Ratelimit({
+        redis,
+        limiter: Ratelimit.slidingWindow(tokens, window),
+        prefix: `cineverse:${prefix}`,
+      })
+    : null;
+}
 
-  return authRatelimit.limit(identifier);
+// Sensitive per-IP actions (login, signup, reset, device pairing): 5 a minute.
+const authRatelimit = limiter("auth", 5, "60 s");
+// Per-account guards, so a password can't be guessed by spreading attempts
+// across many IPs: a short burst limit plus a longer ceiling.
+const accountBurst = limiter("account-burst", 5, "60 s");
+const accountLong = limiter("account-long", 15, "15 m");
+// Mass sign-ups from one address.
+const signupHourly = limiter("signup-hourly", 20, "1 h");
+// Anonymous endpoints that hit the database (search suggestions, promo
+// check) and the TV pairing poll, which legitimately fires every ~3 seconds.
+const publicRatelimit = limiter("public", 60, "60 s");
+const pollRatelimit = limiter("poll", 120, "60 s");
+
+type Outcome = { success: boolean };
+
+// Limits are protection, not a dependency: if Redis is unconfigured or
+// briefly down, let the request through (and report it) rather than taking
+// login and every other action down with it.
+async function check(rl: Ratelimit | null, identifier: string): Promise<Outcome> {
+  if (!rl) return { success: true };
+  try {
+    return await rl.limit(identifier);
+  } catch (err) {
+    reportError(err, { flow: "rate-limit" });
+    return { success: true };
+  }
+}
+
+export function checkAuthRateLimit(identifier: string) {
+  return check(authRatelimit, identifier);
+}
+
+export async function checkAccountRateLimit(email: string): Promise<Outcome> {
+  const id = email.toLowerCase();
+  const [burst, long] = await Promise.all([
+    check(accountBurst, `login:${id}`),
+    check(accountLong, `login:${id}`),
+  ]);
+  return { success: burst.success && long.success };
+}
+
+export function checkSignupHourlyRateLimit(ip: string) {
+  return check(signupHourly, ip);
+}
+
+export function checkPublicRateLimit(identifier: string) {
+  return check(publicRatelimit, identifier);
+}
+
+export function checkPollRateLimit(identifier: string) {
+  return check(pollRatelimit, identifier);
 }

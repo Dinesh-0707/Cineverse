@@ -18,7 +18,9 @@ const CSP = [
   // per-request middleware wiring, deferred for now. 'unsafe-eval' is dev-only
   // — React's dev-mode debugging (Fast Refresh stack reconstruction) needs
   // eval(), but React never uses it in production, so prod stays strict.
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  // challenges.cloudflare.com: the Turnstile bot check on sign-up, sign-in and reset.
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
+  "frame-src https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   // blob: is for local <img>/<video> object-URL previews shown immediately
   // after picking a file, before the upload to /api/admin/uploads finishes.
@@ -33,6 +35,9 @@ const CSP = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  // On the deployed site, quietly upgrade any stray http:// sub-resource to https.
+  // Only when deployed: it would break assets on a plain-http local build.
+  ...(process.env.VERCEL ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const nextConfig: NextConfig = {
@@ -50,6 +55,14 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      {
+        // Backoffice pages must never be stored by a shared cache or indexed.
+        source: "/admin/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
       {
         source: "/:path*",
         headers: [
@@ -80,6 +93,9 @@ export default withSentryConfig(nextConfig, {
   // so the build works the same with or without Sentry configured.
   silent: true,
   widenClientFileUpload: true,
+  // Browser errors go through our own domain, so ad-blockers (which block
+  // *.sentry.io) can't hide them.
+  tunnelRoute: "/monitoring",
   webpack: {
     treeshake: { removeDebugLogging: true },
   },

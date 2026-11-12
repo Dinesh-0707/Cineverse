@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { adminPath } from "@/lib/admin-path";
 import StatusBadge from "@/components/admin/StatusBadge";
+import { requireAdmin } from "@/lib/dal";
 
 // ACTIVE/CANCELED/NONE filter on subscriptionStatus; SUSPENDED filters on
 // the separate admin ban flag.
@@ -21,6 +22,9 @@ function statusLabel(user: { subscriptionStatus: string; suspended: boolean }) {
 }
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
+  // Layouts aren't re-run on every client navigation, so each page checks for
+  // itself (against the database, not just the login cookie).
+  await requireAdmin();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const status =
