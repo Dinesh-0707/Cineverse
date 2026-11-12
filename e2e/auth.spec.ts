@@ -12,7 +12,7 @@ test.describe("signup", () => {
     await expect(page).toHaveURL(/\/signup/);
   });
 
-  test("creates an account and reaches the plans page when consent is given", async ({ page }) => {
+  test("creates an account and goes straight into the app (no plan needed to browse)", async ({ page }) => {
     const email = `e2e-${Date.now()}@example.com`;
     await page.goto("/signup");
     await page.getByPlaceholder("Full name").fill("E2E Tester");
@@ -21,7 +21,7 @@ test.describe("signup", () => {
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: "Sign Up" }).click();
 
-    await expect(page).toHaveURL(/\/plans/);
+    await expect(page).toHaveURL(/\/profiles/);
   });
 });
 

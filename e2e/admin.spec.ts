@@ -6,13 +6,13 @@ test("admin can reach the titles backoffice and see the catalog", async ({ page 
   await expect(page.getByText("Crimson Horizon")).toBeVisible();
 });
 
-test("the admin sidebar offers only Access contents, Upload New, Analytics, Genres, Users, Promo codes, Collections, Audit log and Security", async ({ page }) => {
+test("the admin sidebar offers only Access contents, Upload New, Analytics, Genres, Users, Promo codes, Collections and Audit log", async ({ page }) => {
   // /admin itself lands on the first option.
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/contents$/);
 
   const nav = page.getByRole("navigation");
-  await expect(nav.getByRole("link")).toHaveText(["Access contents", "Upload New", "Analytics", "Genres", "Users", "Promo codes", "Collections", "Audit log", "Security"]);
+  await expect(nav.getByRole("link")).toHaveText(["Access contents", "Upload New", "Analytics", "Genres", "Users", "Promo codes", "Collections", "Audit log"]);
   for (const gone of ["Dashboard", "Titles"]) {
     await expect(nav.getByRole("link", { name: gone, exact: true })).toHaveCount(0);
   }

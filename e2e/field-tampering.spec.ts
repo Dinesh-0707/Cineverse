@@ -11,7 +11,8 @@ async function signInToPlans(page: Page, email: string) {
   await page.getByPlaceholder("Email").fill(email);
   await page.getByPlaceholder("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign In" }).click();
-  await page.waitForURL(/\/plans/);
+  await page.waitForURL(/\/profiles/);
+  await page.goto("/plans");
 }
 
 async function subscribeWith(page: Page, code: string) {
@@ -37,8 +38,13 @@ test.describe("promo codes can't be abused from the form", () => {
     try {
       await signInToPlans(page, email);
 
-      // 1. Using your own referral code gives nothing, even though the page accepts the code.
-      await subscribeWith(page, code);
+      // 1. Your own referral code is refused when you apply it, and subscribing
+      //    with it still typed in gives nothing.
+      await page.getByPlaceholder("Have a promo code?").fill(code);
+      await page.getByRole("button", { name: "Apply" }).click();
+      await expect(page.getByText("That code isn't valid or has expired.")).toBeVisible();
+      await page.getByRole("button", { name: "Choose Mobile" }).click();
+      await page.waitForURL(/\/profiles/);
       expect(await promoRedemptions(code)).toBe(0);
       expect(await appliedPromo(email)).toBeNull();
 

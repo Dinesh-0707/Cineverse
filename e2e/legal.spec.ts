@@ -58,7 +58,8 @@ test("the cancellation promise in the terms matches what the app does", async ({
   await page.getByPlaceholder("Password").fill("originalPass123");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Sign Up" }).click();
-  await page.waitForURL(/\/plans/);
+  await page.waitForURL(/\/profiles/);
+  await page.goto("/plans");
   await page.getByRole("button", { name: "Choose Mobile" }).click();
   await page.waitForURL(/\/profiles/);
   await page.getByRole("button", { name: /Add Profile/ }).click();
@@ -71,7 +72,10 @@ test("the cancellation promise in the terms matches what the app does", async ({
   await page.getByRole("button", { name: "Cancel Membership" }).click();
   await expect(page.getByRole("button", { name: "Reactivate" })).toBeVisible();
 
+  // Browsing still works, but watching asks for a plan again.
   await page.goto("/browse");
+  await expect(page).toHaveURL(/\/browse/);
+  await page.goto("/watch/anything");
   await expect(page).toHaveURL(/\/plans/);
   await ctx.close();
 });

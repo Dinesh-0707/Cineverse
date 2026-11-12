@@ -91,7 +91,7 @@ test("a demoted admin loses access straight away, not when their cookie expires"
     await other.getByPlaceholder("Password").fill(password);
     await other.getByRole("checkbox").check();
     await other.getByRole("button", { name: "Sign Up" }).click();
-    await other.waitForURL(/\/plans/);
+    await other.waitForURL(/\/profiles/);
 
     // Not an admin yet.
     await other.goto("/admin/contents");

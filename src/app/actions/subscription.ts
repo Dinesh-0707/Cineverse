@@ -13,6 +13,7 @@ import { withErrorReporting } from "@/lib/monitoring";
 import { blockKidsProfile } from "@/lib/kids";
 import { getClientIp } from "@/lib/client-ip";
 import { checkPublicRateLimit } from "@/lib/rate-limit";
+import { safeReturnPath } from "@/lib/return-to";
 
 export async function generateReferralCode() {
   const session = await verifySession();
@@ -107,7 +108,8 @@ export const subscribe = withErrorReporting("subscription.subscribe", async func
     sessionVersion: user.sessionVersion,
   });
 
-  redirect("/profiles");
+  // Back to the title they were trying to watch, if that's how they got here.
+  redirect(safeReturnPath(formData.get("next")) ?? "/profiles");
 });
 
 export const cancelSubscription = withErrorReporting(
@@ -142,6 +144,11 @@ export const reactivateSubscription = withErrorReporting(
 
   const user = await prisma.user.findUnique({ where: { id: session.userId } });
   if (!user) throw new Error("User not found.");
+  // Only resumes a plan this account already had. Someone who never chose
+  // one picks it on the plans page instead of getting a free "active" status.
+  if (user.subscriptionStatus !== "CANCELED" || !user.subscriptionPlan) {
+    redirect("/plans");
+  }
 
   const updated = await prisma.user.update({
     where: { id: session.userId },

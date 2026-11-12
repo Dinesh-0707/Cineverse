@@ -10,15 +10,17 @@ import {
   resolveAdminRouting,
 } from "@/lib/admin-routing";
 
-// /activate (the phone side of TV pairing) needs a login but, unlike the
-// app itself, not an active subscription — approving a TV sign-in shouldn't
-// be blocked on plan status.
-const AUTH_ONLY_ROUTES = ["/plans", "/activate"];
-const SUBSCRIPTION_ROUTES = ["/profiles", "/account"];
+// Signed-in pages that work without a plan. Browsing the catalogue does too
+// (PROFILE_REQUIRED_PREFIXES): the plan is only asked for when someone tries
+// to watch or buy a theatre ticket (SUBSCRIPTION_PREFIXES).
+const AUTH_ONLY_ROUTES = ["/plans", "/activate", "/profiles", "/account"];
 const PROFILE_REQUIRED_PREFIXES = ["/browse", "/watch", "/theatre", "/title", "/person"];
+// "/theatre/" with the slash: a title's ticket pages, not the /theatre listing.
+const SUBSCRIPTION_PREFIXES = ["/watch", "/theatre/"];
 // /tv is the signed-out device's pairing screen, so a device that's already
-// signed in has no reason to be there.
-const AUTH_PAGES = ["/login", "/signup", "/tv"];
+// signed in has no reason to be there. /login and /signup stay reachable
+// while signed in, so someone can switch to a different account.
+const AUTH_PAGES = ["/tv"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -72,13 +74,14 @@ export async function proxy(request: NextRequest) {
   const isProfileRequired = PROFILE_REQUIRED_PREFIXES.some((p) =>
     effectivePathname.startsWith(p)
   );
-  const isSubscriptionRoute =
-    SUBSCRIPTION_ROUTES.includes(effectivePathname) || isProfileRequired;
+  const isSubscriptionRoute = SUBSCRIPTION_PREFIXES.some((p) =>
+    effectivePathname.startsWith(p)
+  );
   const isAuthOnlyRoute = AUTH_ONLY_ROUTES.includes(effectivePathname);
   const isAuthPage = AUTH_PAGES.includes(effectivePathname);
 
   const needsAuth =
-    isAdminRoute || isSubscriptionRoute || isAuthOnlyRoute;
+    isAdminRoute || isProfileRequired || isAuthOnlyRoute;
 
   if (needsAuth && !session?.userId) {
     return NextResponse.redirect(redirectUrl("/login"));
@@ -88,12 +91,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl("/browse"));
   }
 
-  if (
-    isSubscriptionRoute &&
-    !isAdminRoute &&
-    session?.subscriptionStatus !== "ACTIVE"
-  ) {
-    return NextResponse.redirect(redirectUrl("/plans"));
+  // Trying to watch without a plan: offer the plans, then come back here.
+  if (isSubscriptionRoute && session?.subscriptionStatus !== "ACTIVE") {
+    const plans = redirectUrl("/plans");
+    plans.searchParams.set("next", effectivePathname + request.nextUrl.search);
+    return NextResponse.redirect(plans);
   }
 
   if (isProfileRequired) {

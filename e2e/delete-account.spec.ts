@@ -17,7 +17,8 @@ test.describe("delete account", () => {
     await page.getByPlaceholder("Password").fill(password);
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: "Sign Up" }).click();
-    await page.waitForURL(/\/plans/);
+    await page.waitForURL(/\/profiles/);
+    await page.goto("/plans");
     await page.getByRole("button", { name: "Choose Mobile" }).click();
     await page.waitForURL(/\/profiles/);
     await page.getByRole("button", { name: /Add Profile/ }).click();

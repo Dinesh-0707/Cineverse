@@ -4,7 +4,9 @@ import { useState, useTransition } from "react";
 import { subscribe, validatePromoCode } from "@/app/actions/subscription";
 import { ANNUAL_DISCOUNT, annualMonthlyEquivalent, type Plan } from "@/lib/plans";
 
-export default function PlansGrid({ plans }: { plans: Plan[] }) {
+// returnTo: the title page to go back to after choosing (already checked by
+// the server page with safeReturnPath, and checked again by subscribe()).
+export default function PlansGrid({ plans, returnTo }: { plans: Plan[]; returnTo?: string | null }) {
   const [annual, setAnnual] = useState(false);
   const [promoInput, setPromoInput] = useState("");
   const [promo, setPromo] = useState<{ code: string; discountPercent: number } | null>(null);
@@ -102,6 +104,7 @@ export default function PlansGrid({ plans }: { plans: Plan[] }) {
                 <input type="hidden" name="plan" value={plan.id} />
                 <input type="hidden" name="cycle" value={annual ? "ANNUAL" : "MONTHLY"} />
                 <input type="hidden" name="promoCode" value={promo?.code ?? ""} />
+                {returnTo && <input type="hidden" name="next" value={returnTo} />}
                 <button
                   type="submit"
                   className="cv-gradient-bg mt-8 w-full rounded-md py-3 text-sm font-semibold text-black"

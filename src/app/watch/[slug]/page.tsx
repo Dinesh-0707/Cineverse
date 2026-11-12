@@ -15,6 +15,12 @@ export default async function WatchPage({
   const episodeParam = typeof sp.ep === "string" ? sp.ep : undefined;
 
   const user = await getCurrentUser();
+  // proxy.ts already sends anyone without a plan to /plans; this repeats the
+  // check against the database so playback never depends on that alone.
+  if (user.subscriptionStatus !== "ACTIVE") {
+    const back = `/watch/${encodeURIComponent(slug)}${episodeParam ? `?ep=${encodeURIComponent(episodeParam)}` : ""}`;
+    redirect(`/plans?next=${encodeURIComponent(back)}`);
+  }
   const profile = await getCurrentProfile();
   const title = await getTitleBySlug(slug);
   if (!title) notFound();

@@ -107,6 +107,14 @@ export async function titleIdBySlug(slug: string): Promise<string> {
   return rows[0].id as string;
 }
 
+export async function playableMovieSlug(): Promise<string> {
+  const { rows } = await pool.query(
+    `SELECT slug FROM "Title" WHERE type = 'MOVIE' AND "theatreRelease" = false AND status = 'PUBLISHED' AND "releaseAt" <= now() ORDER BY slug LIMIT 1`
+  );
+  if (!rows[0]) throw new Error("No playable movie in the database.");
+  return rows[0].slug as string;
+}
+
 export async function liveTheatreSlug(): Promise<string> {
   const { rows } = await pool.query(
     `SELECT t.slug FROM "Title" t WHERE t."theatreRelease" = true AND t.status = 'PUBLISHED' AND t."releaseAt" <= now() ORDER BY t.slug LIMIT 1`

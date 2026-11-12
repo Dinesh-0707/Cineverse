@@ -47,6 +47,13 @@ export default async function AccountPage() {
                   Cancel Membership
                 </SubmitButton>
               </form>
+            ) : user.subscriptionStatus !== "CANCELED" || !user.subscriptionPlan ? (
+              <Link
+                href="/plans"
+                className="cv-gradient-bg rounded-md px-4 py-2 text-sm font-semibold text-black"
+              >
+                Choose a plan
+              </Link>
             ) : (
               <form action={reactivateSubscription}>
                 <SubmitButton

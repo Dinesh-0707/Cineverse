@@ -32,7 +32,7 @@ test("an old session is rejected after the user resets their password", async ({
   await page.getByPlaceholder("Password").fill("originalPass123");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Sign Up" }).click();
-  await page.waitForURL(/\/plans/);
+  await page.waitForURL(/\/profiles/);
 
   // The session from signup works on a protected route before the reset.
   await page.goto("/plans");
@@ -77,7 +77,7 @@ test("admin force-logout invalidates the target user's session", async ({ page, 
   await page.getByPlaceholder("Password").fill("originalPass123");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Sign Up" }).click();
-  await page.waitForURL(/\/plans/);
+  await page.waitForURL(/\/profiles/);
   await page.goto("/plans");
   await expect(page).toHaveURL(/\/plans/);
 
@@ -128,7 +128,7 @@ test("a suspended user is signed out and can't sign back in until the suspension
   await page.getByPlaceholder("Password").fill(password);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Sign Up" }).click();
-  await page.waitForURL(/\/plans/);
+  await page.waitForURL(/\/profiles/);
 
   // A separate admin context — never the shared e2e/.auth/admin.json one.
   const adminContext = await browser.newContext();
@@ -170,5 +170,5 @@ test("a suspended user is signed out and can't sign back in until the suspension
   await page.getByPlaceholder("Email").fill(email);
   await page.getByPlaceholder("Password").fill(password);
   await page.getByRole("button", { name: "Sign In" }).click();
-  await page.waitForURL(/\/plans/);
+  await page.waitForURL(/\/profiles/);
 });

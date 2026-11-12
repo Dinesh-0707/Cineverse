@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getClientIp } from "@/lib/client-ip";
-import { createSession, endSession } from "@/lib/session";
+import { clearProfileId, createSession, endSession } from "@/lib/session";
 import {
   checkAccountRateLimit,
   checkAuthRateLimit,
@@ -75,6 +75,9 @@ export const signup = withErrorReporting("auth.signup", async function signup(
     data: { name, email, passwordHash },
   });
 
+  // Signing up while another account is signed in on this browser: drop that
+  // account's chosen profile (the new session cookie replaces the old one).
+  await clearProfileId();
   await createSession({
     userId: user.id,
     role: user.role,
@@ -82,7 +85,8 @@ export const signup = withErrorReporting("auth.signup", async function signup(
     sessionVersion: user.sessionVersion,
   });
 
-  redirect("/plans");
+  // Straight into the app; a plan is only asked for when they try to watch.
+  redirect("/profiles");
 });
 
 const LOGIN_CHALLENGE_AFTER = 3;
@@ -150,6 +154,9 @@ export const login = withErrorReporting("auth.login", async function login(
     return { message: "This account has been suspended. Please contact support." };
   }
 
+  // Switching accounts on this browser: drop the previous account's chosen
+  // profile (the new session cookie replaces the old one).
+  await clearProfileId();
   await createSession({
     userId: user.id,
     role: user.role,
@@ -157,10 +164,7 @@ export const login = withErrorReporting("auth.login", async function login(
     sessionVersion: user.sessionVersion,
   });
 
-  if (user.subscriptionStatus !== "ACTIVE") {
-    redirect("/plans");
-  }
-
+  // Straight into the app; a plan is only asked for when they try to watch.
   redirect("/profiles");
 });
 
