@@ -1,5 +1,5 @@
 import "server-only";
-import { Redis } from "@upstash/redis";
+import { redis } from "@/lib/redis";
 import { reportError } from "@/lib/monitoring";
 
 // Signing out has to do more than delete the cookie: anyone who copied it
@@ -11,14 +11,6 @@ import { reportError } from "@/lib/monitoring";
 // instances). Without Redis it falls back to this process's memory, which is
 // enough for local development and tests but NOT for production on Vercel, so
 // the startup check warns when Upstash is missing.
-
-const redis =
-  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    ? new Redis({
-        url: process.env.UPSTASH_REDIS_REST_URL,
-        token: process.env.UPSTASH_REDIS_REST_TOKEN,
-      })
-    : null;
 
 const memory = new Map<string, number>(); // jti -> expiry (ms)
 const key = (jti: string) => `cineverse:revoked:${jti}`;

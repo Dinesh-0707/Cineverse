@@ -13,6 +13,9 @@ async function signInToPlans(page: Page, email: string) {
   await page.getByRole("button", { name: "Sign In" }).click();
   await page.waitForURL(/\/profiles/);
   await page.goto("/plans");
+  // Let the page finish hydrating: React resets a hidden input's value when it
+  // hydrates, which would wipe the code a test writes straight into the field.
+  await page.waitForLoadState("networkidle");
 }
 
 async function subscribeWith(page: Page, code: string) {

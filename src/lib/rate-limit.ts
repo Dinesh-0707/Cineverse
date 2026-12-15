@@ -1,15 +1,7 @@
 import "server-only";
 import { Ratelimit } from "@upstash/ratelimit";
-import { Redis } from "@upstash/redis";
+import { redis } from "@/lib/redis";
 import { reportError } from "@/lib/monitoring";
-
-const redis =
-  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    ? new Redis({
-        url: process.env.UPSTASH_REDIS_REST_URL,
-        token: process.env.UPSTASH_REDIS_REST_TOKEN,
-      })
-    : null;
 
 if (!redis && process.env.VERCEL_ENV === "production") {
   console.error("Rate limiting is OFF in production: UPSTASH_REDIS_REST_URL/TOKEN are not set.");

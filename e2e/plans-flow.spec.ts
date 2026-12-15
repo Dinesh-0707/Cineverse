@@ -37,6 +37,7 @@ test.describe("signing in and choosing a plan", () => {
       await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
 
       await signIn(page, email);
+      await pickProfile(page); // signing in clears the chosen profile, and /account needs one
       await page.goto("/account");
       await expect(page.getByText(email)).toBeVisible();
     } finally {
@@ -78,6 +79,7 @@ test.describe("signing in and choosing a plan", () => {
     const page = await ctx.newPage();
     try {
       await signIn(page, email);
+      await pickProfile(page); // /account needs a chosen profile
       await page.goto("/account");
       await expect(page.getByRole("link", { name: "Choose a plan" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Reactivate" })).toHaveCount(0);
